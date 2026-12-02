@@ -578,6 +578,19 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
     await cx.close();
   }
 
+  // 18) «Avisar a Diego» sigue sirviendo si el navegador no deja guardar (poco espacio, modo privado)
+  {
+    const cx = await br.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const pg = await cx.newPage();
+    await pg.addInitScript(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'editor-c-casos') throw new Error('QuotaExceededError'); return s.call(this, k, v); }; });
+    await pg.goto(url); await pg.waitForSelector('#code');
+    await pg.fill('#code', '#include <stdio.h>\nint main() {\n    int A;\n    printf("hola");\n}\n');
+    await pg.evaluate(() => { document.getElementById('more').open = true; document.getElementById('avisar').click(); }); await pg.waitForSelector('#dCasos[open]');
+    check(await pg.isVisible('#cWa') && (await pg.evaluate(() => document.querySelectorAll('#cList li').length)) === 1, 'avisar: sin poder guardar en el navegador, el caso igual se puede enviar');
+    check(/no dejó guardar/.test(await pg.textContent('#cNota')), 'avisar: explica que el caso no quedó guardado');
+    await pg.fill('#cNota2', 'prueba'); check(/prueba/.test(await pg.textContent('#cPrev')), 'avisar: la nota escrita aparece en la vista previa');
+    await cx.close();
+  }
+
   await br.close();
   console.log(ok + ' ok, ' + fallas + ' fallas');
   process.exit(fallas ? 1 : 0);

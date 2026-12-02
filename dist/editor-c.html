@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-1Ov+/38X8G38X4XVVpmIpMy4aW4lqDPeK2a3mnsmbqQ=' 'sha256-wEcGfBiCSYIcBXrOR6suuhroPO4d/UnZ9GqncUgYsrk=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-UGzatKqU18on6DE6TFzYSEt9NEX4rpUzlz/UTltyu0s=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-+Y0JIlV2fyNcP6uWEqVaNYgURVDM2y5DdIh2cyO8HSA=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-roqfeKHX31qnhNACUzx3ptrcftZMZBB97BGtw/Z3ojs=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-KAZ0iVwyMOp5tr8eg0gtgeYndi1eS38EmoM2nfL2jgw='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-1Ov+/38X8G38X4XVVpmIpMy4aW4lqDPeK2a3mnsmbqQ=' 'sha256-wEcGfBiCSYIcBXrOR6suuhroPO4d/UnZ9GqncUgYsrk=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-QohTF5K2h/liJuS7/2jAs5YUFDk0ZG1bKUui/36K/uw=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-vyhjSDxGM2pKA7O+deUs1OYNC1cszuprYWyVGMEU+9E=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-roqfeKHX31qnhNACUzx3ptrcftZMZBB97BGtw/Z3ojs=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-KAZ0iVwyMOp5tr8eg0gtgeYndi1eS38EmoM2nfL2jgw='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>Editor C</title>
@@ -5361,11 +5361,19 @@ var EXAMPLES = [
   }
 
   /* --- casos sin respuesta: se guardan en el dispositivo; mandarlos es decisión del alumno --- */
+  // si el navegador no deja guardar (poco espacio, modo privado), el caso queda en memoria mientras la página esté abierta: se puede enviar igual
+  let casosMem = [];
+  function guardarConRespaldo(caso) {
+    const r = Compartir.guardar(caso, almacen), k = Compartir.clave(caso);
+    if (!r || !r.ok) { if (!casosMem.some((c) => Compartir.clave(c) === k)) casosMem.push(caso); }
+    return r;
+  }
+  function olvidarMem(k) { casosMem = casosMem.filter((c) => Compartir.clave(c) !== k); }
   function guardarCaso(it) {
     if (!window.Compartir) return null;
     try {
       const caso = Compartir.nuevoCaso({ codigo: ta.value, entrada: inTxt.value, diag: { nivel: it.k === 'w' ? 'aviso' : 'error', code: it.code, msg: it.msg, line: it.line }, nivelAyuda, version: (window.CONFIG && CONFIG.VERSION) || '' });
-      Compartir.guardar(caso, almacen);
+      guardarConRespaldo(caso);
       return Compartir.clave(caso);
     } catch (e) { return null; }
   }
@@ -5611,7 +5619,13 @@ var EXAMPLES = [
   /* ---------- casos para enviar ---------- */
   const dCasos = $('dCasos');
   let casosSel = new Set();
-  const casosLista = () => { try { return window.Compartir ? Compartir.listar(almacen) : []; } catch (e) { return []; } };
+  const casosLista = () => {
+    try {
+      if (!window.Compartir) return [];
+      const g = Compartir.listar(almacen), ks = new Set(g.map((c) => Compartir.clave(c)));
+      return g.concat(casosMem.filter((c) => !ks.has(Compartir.clave(c))));
+    } catch (e) { return []; }
+  };
   function abrirCasos(claves) {
     const lista = casosLista();
     casosSel = new Set(claves && claves.length ? claves : lista.map((c) => Compartir.clave(c)));
@@ -5631,8 +5645,8 @@ var EXAMPLES = [
       cm.appendChild(el('small', '', (d.nivel === 'aviso' ? 'Aviso' : 'Error') + (c.fecha ? ' · ' + c.fecha : '') + ' · ' + (c.codigo || '').split('\n').length + ' líneas de código'));
       lb.appendChild(cb); lb.appendChild(cm); li.appendChild(lb);
       const del = btnEl('', 'mini ico', () => {
-        Compartir.borrar(k, almacen); casosSel.delete(k); pintarCasos();
-        toast('Caso borrado.', 'Deshacer', () => { Compartir.guardar(c, almacen); casosSel.add(k); pintarCasos(); });
+        Compartir.borrar(k, almacen); olvidarMem(k); casosSel.delete(k); pintarCasos();
+        toast('Caso borrado.', 'Deshacer', () => { guardarConRespaldo(c); casosSel.add(k); pintarCasos(); });
       }, 'Borrar este caso'); del.title = 'Borrar este caso'; del.appendChild(ico('borrar'));
       li.appendChild(del); ul2.appendChild(li);
     });
@@ -5656,6 +5670,7 @@ var EXAMPLES = [
     $('cPrev').textContent = enviado;
     wa.setAttribute('href', url); wa.removeAttribute('aria-disabled'); $('cCopy').disabled = false; $('cDl').disabled = false;
     const notas = [];
+    if (casosMem.length) notas.push('Este dispositivo no dejó guardar el caso (poco espacio o modo privado): sirve para enviarlo ahora, pero se pierde al cerrar la página.');
     if (!cfgNum) notas.push('Todavía no está configurado el número de Diego: WhatsApp se abre sin destinatario y eliges tú a quién mandarlo.');
     if (Compartir.recortado) notas.push('El texto es largo y por WhatsApp va recortado (es lo que ves arriba). Usa «Copiar» para tener el texto completo.');
     $('cNota').textContent = notas.join(' ');
@@ -5686,9 +5701,9 @@ var EXAMPLES = [
   });
   $('cDelAll').addEventListener('click', () => {
     const todos = casosLista();
-    todos.forEach(() => Compartir.borrar(0, almacen));
+    todos.forEach(() => Compartir.borrar(0, almacen)); casosMem = [];
     casosSel = new Set(); pintarCasos();
-    toast('Se borraron ' + todos.length + (todos.length === 1 ? ' caso.' : ' casos.'), 'Deshacer', () => { todos.forEach((c) => Compartir.guardar(c, almacen)); casosSel = new Set(todos.map((c) => Compartir.clave(c))); pintarCasos(); });
+    toast('Se borraron ' + todos.length + (todos.length === 1 ? ' caso.' : ' casos.'), 'Deshacer', () => { todos.forEach((c) => guardarConRespaldo(c)); casosSel = new Set(todos.map((c) => Compartir.clave(c))); pintarCasos(); });
   });
   // un enlace de WhatsApp sin casos elegidos no debe abrirse
   $('cWa').addEventListener('click', (e) => { if ($('cWa').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
@@ -7016,7 +7031,7 @@ window.KB_DATA={"errores":[{"id":"ARR-001","categoria":"arreglos y textos","nomb
    (por ejemplo '5491112345678'). Vacío = el botón abre WhatsApp sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { WHATSAPP_NUMERO: '5491137781528', VERSION: 'f901f29481af' };
+  var CONFIG = { WHATSAPP_NUMERO: '5491137781528', VERSION: '183ffb44025f' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);
