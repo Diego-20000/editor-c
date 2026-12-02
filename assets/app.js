@@ -751,11 +751,19 @@
   }
 
   /* --- casos sin respuesta: se guardan en el dispositivo; mandarlos es decisión del alumno --- */
+  // si el navegador no deja guardar (poco espacio, modo privado), el caso queda en memoria mientras la página esté abierta: se puede enviar igual
+  let casosMem = [];
+  function guardarConRespaldo(caso) {
+    const r = Compartir.guardar(caso, almacen), k = Compartir.clave(caso);
+    if (!r || !r.ok) { if (!casosMem.some((c) => Compartir.clave(c) === k)) casosMem.push(caso); }
+    return r;
+  }
+  function olvidarMem(k) { casosMem = casosMem.filter((c) => Compartir.clave(c) !== k); }
   function guardarCaso(it) {
     if (!window.Compartir) return null;
     try {
       const caso = Compartir.nuevoCaso({ codigo: ta.value, entrada: inTxt.value, diag: { nivel: it.k === 'w' ? 'aviso' : 'error', code: it.code, msg: it.msg, line: it.line }, nivelAyuda, version: (window.CONFIG && CONFIG.VERSION) || '' });
-      Compartir.guardar(caso, almacen);
+      guardarConRespaldo(caso);
       return Compartir.clave(caso);
     } catch (e) { return null; }
   }
@@ -1001,7 +1009,13 @@
   /* ---------- casos para enviar ---------- */
   const dCasos = $('dCasos');
   let casosSel = new Set();
-  const casosLista = () => { try { return window.Compartir ? Compartir.listar(almacen) : []; } catch (e) { return []; } };
+  const casosLista = () => {
+    try {
+      if (!window.Compartir) return [];
+      const g = Compartir.listar(almacen), ks = new Set(g.map((c) => Compartir.clave(c)));
+      return g.concat(casosMem.filter((c) => !ks.has(Compartir.clave(c))));
+    } catch (e) { return []; }
+  };
   function abrirCasos(claves) {
     const lista = casosLista();
     casosSel = new Set(claves && claves.length ? claves : lista.map((c) => Compartir.clave(c)));
@@ -1021,8 +1035,8 @@
       cm.appendChild(el('small', '', (d.nivel === 'aviso' ? 'Aviso' : 'Error') + (c.fecha ? ' · ' + c.fecha : '') + ' · ' + (c.codigo || '').split('\n').length + ' líneas de código'));
       lb.appendChild(cb); lb.appendChild(cm); li.appendChild(lb);
       const del = btnEl('', 'mini ico', () => {
-        Compartir.borrar(k, almacen); casosSel.delete(k); pintarCasos();
-        toast('Caso borrado.', 'Deshacer', () => { Compartir.guardar(c, almacen); casosSel.add(k); pintarCasos(); });
+        Compartir.borrar(k, almacen); olvidarMem(k); casosSel.delete(k); pintarCasos();
+        toast('Caso borrado.', 'Deshacer', () => { guardarConRespaldo(c); casosSel.add(k); pintarCasos(); });
       }, 'Borrar este caso'); del.title = 'Borrar este caso'; del.appendChild(ico('borrar'));
       li.appendChild(del); ul2.appendChild(li);
     });
@@ -1046,6 +1060,7 @@
     $('cPrev').textContent = enviado;
     wa.setAttribute('href', url); wa.removeAttribute('aria-disabled'); $('cCopy').disabled = false; $('cDl').disabled = false;
     const notas = [];
+    if (casosMem.length) notas.push('Este dispositivo no dejó guardar el caso (poco espacio o modo privado): sirve para enviarlo ahora, pero se pierde al cerrar la página.');
     if (!cfgNum) notas.push('Todavía no está configurado el número de Diego: WhatsApp se abre sin destinatario y eliges tú a quién mandarlo.');
     if (Compartir.recortado) notas.push('El texto es largo y por WhatsApp va recortado (es lo que ves arriba). Usa «Copiar» para tener el texto completo.');
     $('cNota').textContent = notas.join(' ');
@@ -1076,9 +1091,9 @@
   });
   $('cDelAll').addEventListener('click', () => {
     const todos = casosLista();
-    todos.forEach(() => Compartir.borrar(0, almacen));
+    todos.forEach(() => Compartir.borrar(0, almacen)); casosMem = [];
     casosSel = new Set(); pintarCasos();
-    toast('Se borraron ' + todos.length + (todos.length === 1 ? ' caso.' : ' casos.'), 'Deshacer', () => { todos.forEach((c) => Compartir.guardar(c, almacen)); casosSel = new Set(todos.map((c) => Compartir.clave(c))); pintarCasos(); });
+    toast('Se borraron ' + todos.length + (todos.length === 1 ? ' caso.' : ' casos.'), 'Deshacer', () => { todos.forEach((c) => guardarConRespaldo(c)); casosSel = new Set(todos.map((c) => Compartir.clave(c))); pintarCasos(); });
   });
   // un enlace de WhatsApp sin casos elegidos no debe abrirse
   $('cWa').addEventListener('click', (e) => { if ($('cWa').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
