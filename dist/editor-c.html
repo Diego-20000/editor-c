@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-1Ov+/38X8G38X4XVVpmIpMy4aW4lqDPeK2a3mnsmbqQ=' 'sha256-wEcGfBiCSYIcBXrOR6suuhroPO4d/UnZ9GqncUgYsrk=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-QohTF5K2h/liJuS7/2jAs5YUFDk0ZG1bKUui/36K/uw=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-vyhjSDxGM2pKA7O+deUs1OYNC1cszuprYWyVGMEU+9E=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-roqfeKHX31qnhNACUzx3ptrcftZMZBB97BGtw/Z3ojs=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-KAZ0iVwyMOp5tr8eg0gtgeYndi1eS38EmoM2nfL2jgw='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-1Ov+/38X8G38X4XVVpmIpMy4aW4lqDPeK2a3mnsmbqQ=' 'sha256-wEcGfBiCSYIcBXrOR6suuhroPO4d/UnZ9GqncUgYsrk=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-QohTF5K2h/liJuS7/2jAs5YUFDk0ZG1bKUui/36K/uw=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-jXE1t15t4BDW19y8QEGfS6fAch05ldsDomRLZHW3/Sg=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-roqfeKHX31qnhNACUzx3ptrcftZMZBB97BGtw/Z3ojs=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-KAZ0iVwyMOp5tr8eg0gtgeYndi1eS38EmoM2nfL2jgw='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>Editor C</title>
@@ -717,6 +717,11 @@ dialog.ayuda { overflow-x: hidden; }
     <div class="group" id="descGrp"><div class="srow"><span>App para Windows</span><a id="descApp" class="btn" href="https://github.com/Diego-20000/editor-c/releases/latest/download/Editor-C-Setup.exe" target="_blank" rel="noopener">Descargar</a></div></div>
     <p class="foot" id="descMsg">Instalador de Editor C para Windows (unos 100 MB): queda con ícono, funciona sin internet y se actualiza sola. Windows puede mostrar «Windows protegió su PC»: elige «Más información» y «Ejecutar de todas formas». El archivo se baja de GitHub.</p>
   </fieldset>
+  <fieldset><legend>Material de estudio</legend>
+    <p class="lead">Libro de problemas resueltos paso a paso con el método de la materia (algoritmo, diagrama N-S y verificación). Es opcional y no cambia nada del editor.</p>
+    <div class="group"><div class="srow"><span>Muestra gratis (PDF)</span><a class="btn" href="https://diego-20000.github.io/mprdp/muestra-MPRDP.pdf" target="_blank" rel="noopener">Ver muestra</a></div></div>
+    <div class="group"><div class="srow"><span>Consultar por el libro</span><a class="btn" href="https://wa.me/5491137781528?text=Hola%2C%20quiero%20consultar%20por%20el%20libro%20de%20problemas%20resueltos." target="_blank" rel="noopener">WhatsApp</a></div></div>
+  </fieldset>
   <fieldset><legend>Casos para enviar</legend>
     <p class="lead">Cuando el editor no sabe explicar algo, guarda el caso solo en este dispositivo. Nada se envía solo: tú miras qué se manda y eliges si se lo envías a Diego.</p>
     <div class="group"><button id="casosBtn" class="btn" type="button">Casos para enviar</button></div>
@@ -743,6 +748,7 @@ dialog.ayuda { overflow-x: hidden; }
     <li><b>Pasar a otro dispositivo:</b> el enlace contiene tu programa. Cualquiera que lo reciba puede verlo, así que cuídalo como un archivo.</li>
     <li><b>Avisar a Diego:</b> ves una vista previa de lo que se manda (sin nombre ni datos personales) y tú decides si lo envías por WhatsApp.</li>
     <li><b>Exportar y Guardar .c:</b> son archivos que quedan en tu dispositivo.</li>
+    <li><b>Material de estudio (libro):</b> los dos botones abren una página externa (GitHub o WhatsApp) solo si los tocas. El editor no muestra avisos ni propaganda en ningún otro lugar.</li>
     <li><b>Descargar la app para Windows:</b> te lleva a GitHub, que ve tu dirección IP como cualquier página que visites.</li>
   </ul>
   <h3>Qué no hace</h3>
@@ -7031,7 +7037,7 @@ window.KB_DATA={"errores":[{"id":"ARR-001","categoria":"arreglos y textos","nomb
    (por ejemplo '5491112345678'). Vacío = el botón abre WhatsApp sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { WHATSAPP_NUMERO: '5491137781528', VERSION: '183ffb44025f' };
+  var CONFIG = { WHATSAPP_NUMERO: '5491137781528', VERSION: 'c602261a4fc3' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);
