@@ -1047,6 +1047,7 @@
     const sel = casosLista().filter((c) => casosSel.has(Compartir.clave(c)));
     casosSelLista = sel;
     const wa = $('cMail'), cfgCorreo = (window.CONFIG && CONFIG.CORREO) || '';
+    { const lm = $('libroMail'); if (lm && cfgCorreo) lm.href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(cfgCorreo) + '&su=' + encodeURIComponent('Consulta por el libro'); } // «Material de estudio» usa la misma dirección de config.js
     if (!sel.length) {
       casosTexto = ''; $('cPrev').textContent = '(elige al menos un caso)'; $('cNota').textContent = '';
       wa.setAttribute('aria-disabled', 'true'); wa.removeAttribute('href'); $('cCopy').disabled = true; $('cDl').disabled = true;
