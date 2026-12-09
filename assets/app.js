@@ -1871,12 +1871,23 @@ self.postMessage({ type: 'ready' });`;
     const flecha = '<span class="paso-fl" aria-hidden="true">→</span>';
     const parar = () => { if (timer) { clearInterval(timer); timer = null; $('pasoRep').textContent = 'Reproducir'; } };
     function cuenta(p) {
-      const txt = (lineas[p.l - 1] || '').trim(), a = p.antes, d = p.despues;
+      let txt = (lineas[p.l - 1] || '').trim(); const a = p.antes, d = p.despues;
       let m;
+      const sust = (e) => e.replace(/\b[A-Za-z_]\w*\b/g, (n) => (Object.prototype.hasOwnProperty.call(a, n) ? String(a[n]) : n));
+      const lazo = /^(for|while)\s*\((.*)\)\s*\{?\s*$/.exec(txt);
+      if (lazo) {
+        const partes = lazo[1] === 'for' ? lazo[2].split(';').map((x) => x.trim()) : ['', lazo[2].trim(), ''];
+        if (p.k === 0 || p.k === 1) {
+          const cnd = partes[1], si = p.k === 1;
+          return '<div class="paso-fila">' + ficha('¿' + cnd + '?') + flecha + ficha(sust(cnd), 'val') + flecha + ficha(si ? '✔ verdadera' : '✘ falsa', si ? 'res' : 'dest') + '</div><p class="paso-pie">' + (si ? 'Se cumple: entra a repetir el lazo.' : 'No se cumple: el lazo termina y sigue lo de abajo.') + '</p>';
+        }
+        if (p.k === 2) return '<div class="paso-fila">' + ficha(partes[2]) + '</div><p class="paso-pie">Termina la vuelta: se actualiza el contador (' + esc(Object.keys(d).filter((k) => a[k] !== d[k]).join(', ') || '—') + ') y se vuelve a preguntar la condición.</p>';
+        if (lazo[1] === 'for' && partes[0]) txt = partes[0] + ';';
+      }
       if ((m = /^([A-Za-z_]\w*)\s*=\s*([^=;][^;]*);$/.exec(txt)) && /^[\w\s+\-*\/%().]+$/.test(m[2]) && Object.prototype.hasOwnProperty.call(d, m[1])) {
-        const expr = m[2].trim(), sust = expr.replace(/\b[A-Za-z_]\w*\b/g, (n) => (Object.prototype.hasOwnProperty.call(a, n) ? String(a[n]) : n));
+        const expr = m[2].trim(), sustx = sust(expr);
         if (/^-?\d+(\.\d+)?$/.test(expr)) return '<div class="paso-fila">' + ficha(expr, 'val') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Se guarda el valor en la caja.</p>';
-        return '<div class="paso-fila">' + ficha(expr) + (sust !== expr ? flecha + ficha(sust, 'val') : '') + flecha + ficha(d[m[1]], 'res') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Primero se resuelve la cuenta con los valores de ahora y después se guarda.</p>';
+        return '<div class="paso-fila">' + ficha(expr) + (sustx !== expr ? flecha + ficha(sustx, 'val') : '') + flecha + ficha(d[m[1]], 'res') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Primero se resuelve la cuenta con los valores de ahora y después se guarda.</p>';
       }
       if ((m = /scanf\s*\(.*&\s*([A-Za-z_]\w*)/.exec(txt)) && Object.prototype.hasOwnProperty.call(d, m[1])) return '<div class="paso-fila">' + ficha('teclado') + flecha + ficha(d[m[1]], 'val') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">El programa espera un dato y lo guarda.</p>';
       if (/^printf\s*\(/.test(txt)) { const nuevo = p.salidaDespues.slice(p.salidaAntes.length); return '<div class="paso-fila">' + ficha(nuevo.replace(/\n/g, '↵') || '(nada)', 'val') + flecha + ficha('pantalla') + '</div><p class="paso-pie">Se escribe en la pantalla.</p>'; }
@@ -1913,11 +1924,11 @@ self.postMessage({ type: 'ready' });`;
         cancelled: () => cancelado,
         write(s) { out += s; if (out.length > 20000) cancelado = true; },
         readLine() { if (ent.length) return Promise.resolve(ent.shift()); falto = true; return Promise.resolve(null); },
-        trace(l, v) { if (recs.length >= TOPE) { tope = true; cancelado = true; return; } recs.push({ l: l, v: Object.assign({}, v), out: out }); }
+        trace(l, v, k) { if (recs.length >= TOPE) { tope = true; cancelado = true; return; } recs.push({ l: l, k: k, v: Object.assign({}, v), out: out }); }
       };
       CRT.runProgram(res.js, io).then((r) => {
         pasos = [];
-        for (let i = 0; i + 1 < recs.length; i++) if (recs[i].l) pasos.push({ l: recs[i].l, antes: recs[i].v, despues: recs[i + 1].v, salidaAntes: recs[i].out, salidaDespues: recs[i + 1].out });
+        for (let i = 0; i + 1 < recs.length; i++) if (recs[i].l) pasos.push({ l: recs[i].l, k: recs[i].k, antes: recs[i].v, despues: recs[i + 1].v, salidaAntes: recs[i].out, salidaDespues: recs[i + 1].out });
         if (!pasos.length) { toast('No hay pasos que mostrar en este programa.'); return; }
         const av = [];
         if (falto) av.push('El programa pidió más datos de los que hay en «Entrada».');

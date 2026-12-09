@@ -960,8 +960,13 @@
     // Paso a paso (opts.trace): antes de cada instrucción se avisa la línea y el valor de las variables visibles
     stmt(s) {
       const r = this.stmt0(s);
-      if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl') return r;
+      if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl' || s.k === 'while') return r;
       return '$.tr(' + s.line + ',' + this.trazaVars() + ');' + (r.startsWith('{') ? '' : '\n') + r;
+    }
+    // Paso a paso: cada vez que se evalúa la condición de un lazo se graba el resultado (k = 1 verdadera, 0 falsa)
+    trazaCond(c, line) {
+      if (!this.opts.trace) return c;
+      return '($t=(' + c + '),$.tr(' + line + ',' + this.trazaVars() + ',$t?1:0),$t)';
     }
     trazaVars() {
       const vis = new Map();
@@ -1017,7 +1022,7 @@
           this.loopStack.push(s); this.push(); const b = this.bodyStmt(s.body); this.pop(); this.loopStack.pop();
           this.asignarLog(sw);
           this.checkEmptyBody(s, 'while'); this.checkLoop(s, 'while');
-          return 'while (' + c + ') ' + this.loopWrap(b);
+          return 'while (' + this.trazaCond(c, s.line) + ') ' + this.loopWrap(b);
         }
         case 'do': { const sd = this.assignLog.length; this.loopStack.push(s); this.push(); const b = this.bodyStmt(s.body); this.pop(); this.loopStack.pop(); this.asignarLog(sd); this.checkCondAssign(s.c); this.checkLoop(s, 'do-while'); return 'do ' + this.loopWrap(b) + ' while (' + this.cond(s.c) + ');'; }
         case 'for': {
@@ -1034,7 +1039,7 @@
           this.asignarLog(sf);
           this.pop();
           this.checkEmptyBody(s, 'for'); this.checkLoop(s, 'for');
-          return 'for (' + init + ';' + c + ';' + st + ') ' + this.loopWrap(b);
+          return 'for (' + init + ';' + (c ? this.trazaCond(c, s.line) : '') + ';' + (st && this.opts.trace ? '$.tr(' + s.line + ',' + this.trazaVars() + ',2),' + st : st) + ') ' + this.loopWrap(b);
         }
         case 'return': {
           const rt = this.cur.ret;
