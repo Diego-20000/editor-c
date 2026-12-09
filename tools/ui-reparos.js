@@ -585,7 +585,7 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
     await pg.goto(url); await pg.waitForSelector('#code');
     await pg.fill('#code', '#include <stdio.h>\nint main() {\n    int A;\n    printf("hola");\n}\n');
     await pg.evaluate(() => { document.getElementById('more').open = true; document.getElementById('avisar').click(); }); await pg.waitForSelector('#dCasos[open]');
-    check(await pg.isVisible('#cWa') && (await pg.evaluate(() => document.querySelectorAll('#cList li').length)) === 1, 'avisar: sin poder guardar en el navegador, el caso igual se puede enviar');
+    check(await pg.isVisible('#cMail') && (await pg.evaluate(() => document.querySelectorAll('#cList li').length)) === 1, 'avisar: sin poder guardar en el navegador, el caso igual se puede enviar');
     check(/no dejó guardar/.test(await pg.textContent('#cNota')), 'avisar: explica que el caso no quedó guardado');
     await pg.fill('#cNota2', 'prueba'); check(/prueba/.test(await pg.textContent('#cPrev')), 'avisar: la nota escrita aparece en la vista previa');
     await cx.close();
