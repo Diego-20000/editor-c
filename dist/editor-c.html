@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-huJnW2E2MW/aemcqdZ6xmLhJdHyINXm90Gkd5JgNbAc=' 'sha256-btWCP2SRl5vV0MebbML+Sd1Om//22id9458YAw8NID4=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-noWK1qL6BYQr+g7nWOLZbOI/oLcTGGXWCmbk1woTusM=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-qH7D1mSqcVWmBdZ/cWIWhR1Y4Ft2hbMaAbrlUzkhVHI=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-roqfeKHX31qnhNACUzx3ptrcftZMZBB97BGtw/Z3ojs=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-NsLK27JDUi/3mDyqfmcVknN2x6dQq6r0kVSpYWwrEx0='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-huJnW2E2MW/aemcqdZ6xmLhJdHyINXm90Gkd5JgNbAc=' 'sha256-btWCP2SRl5vV0MebbML+Sd1Om//22id9458YAw8NID4=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-WDemA+IIKIKCeqIv3UFJ0B/HvWLRnmYKmxE9Ei1ZRP8=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-tHQyD25dpGn4CQE1M6m/fmyH29m2mZ8Z0yZ4cbdF18g=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-roqfeKHX31qnhNACUzx3ptrcftZMZBB97BGtw/Z3ojs=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-OgNAmZ6H0Ht2Ki9pvMkH6RM8Y/Cy7cp97omRCelnxao='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>Editor C</title>
@@ -585,7 +585,10 @@ dialog.paso { width: min(1000px, calc(100vw - 32px)); }
 .paso-ln { display: flex; white-space: pre; border-left: 3px solid transparent; padding-right: 12px; }
 .paso-ln i { font-style: normal; color: var(--gut); width: 2.6em; text-align: right; padding-right: 10px; flex: none; }
 .paso-ln.on { background: var(--sel); border-left-color: var(--accent); }
-.paso-mem { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; padding: 12px; }
+.paso-mem { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; padding: 12px;  max-height: 30dvh; overflow: auto; }
+.paso-mem.muchas { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+.paso-mem.muchas .paso-caja span { font-size: 18px; }
+.paso-mem.muchas .paso-caja small { font-size: 10px; }
 .paso-caja { border: 2px solid var(--line); border-radius: 12px; text-align: center; padding: 6px 4px 8px; background: var(--panel2); }
 .paso-caja b { display: block; font: 600 13px var(--mono); color: var(--muted); }
 .paso-caja span { display: block; font: 600 26px/1.3 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -927,7 +930,7 @@ dialog.paso { width: min(1000px, calc(100vw - 32px)); }
   <div class="paso-cols">
     <div class="paso-box"><h3>Programa <span id="pasoNum" class="muted"></span></h3><div id="pasoCod" class="paso-cod"></div></div>
     <div class="paso-der">
-      <div class="paso-box"><h3>Memoria</h3><div id="pasoMem" class="paso-mem"></div></div>
+      <div class="paso-box"><h3>Memoria <span id="pasoMemN" class="muted"></span></h3><div id="pasoMem" class="paso-mem"></div></div>
       <div class="paso-box"><h3>Este paso <span id="pasoVuelta" class="paso-vuelta"></span></h3><div id="pasoCuenta" class="paso-cuenta" aria-live="polite"></div></div>
       <div class="paso-box"><h3>Pantalla</h3><pre id="pasoPant" class="paso-pant"></pre></div>
     </div>
@@ -6588,7 +6591,13 @@ self.postMessage({ type: 'ready' });`;
         const cam = p.antes[k] !== p.despues[k];
         m += '<div class="paso-caja' + (cam ? ' cambio' : '') + '"><b>' + esc(k) + '</b><span>' + esc(p.despues[k]) + '</span><small>' + (cam ? 'antes: ' + esc(p.antes[k]) : '') + '</small></div>';
       });
-      $('pasoMem').innerHTML = m;
+      const mem = $('pasoMem'), nv = Object.keys(p.despues).length;
+      mem.innerHTML = m;
+      mem.classList.toggle('muchas', nv > 8);
+      $('pasoMemN').textContent = nv > 8 ? nv + ' variables' : '';
+      // si la caja que cambió quedó fuera de la vista del panel, se lo desplaza (solo el panel, no la ventana)
+      const cajaCam = mem.querySelector('.paso-caja.cambio');
+      if (cajaCam) { const arr = cajaCam.offsetTop - mem.offsetTop, ab = arr + cajaCam.offsetHeight; if (arr < mem.scrollTop) mem.scrollTop = arr - 8; else if (ab > mem.scrollTop + mem.clientHeight) mem.scrollTop = ab - mem.clientHeight + 8; }
       $('pasoCuenta').innerHTML = cuenta(p);
       const veces = pasos.filter((q) => q.l === p.l).length, vez = pasos.slice(0, pos + 1).filter((q) => q.l === p.l).length;
       $('pasoVuelta').textContent = veces > 1 ? '↻ vuelta ' + vez : '';
@@ -7193,7 +7202,7 @@ window.KB_DATA={"errores":[{"id":"ARR-001","categoria":"arreglos y textos","nomb
    (por ejemplo '5491112345678'). Vacío = el botón abre WhatsApp sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { WHATSAPP_NUMERO: '5491137781528', VERSION: '6140a7beb0de' };
+  var CONFIG = { WHATSAPP_NUMERO: '5491137781528', VERSION: 'a54af59f21d2' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);

@@ -1905,7 +1905,13 @@ self.postMessage({ type: 'ready' });`;
         const cam = p.antes[k] !== p.despues[k];
         m += '<div class="paso-caja' + (cam ? ' cambio' : '') + '"><b>' + esc(k) + '</b><span>' + esc(p.despues[k]) + '</span><small>' + (cam ? 'antes: ' + esc(p.antes[k]) : '') + '</small></div>';
       });
-      $('pasoMem').innerHTML = m;
+      const mem = $('pasoMem'), nv = Object.keys(p.despues).length;
+      mem.innerHTML = m;
+      mem.classList.toggle('muchas', nv > 8);
+      $('pasoMemN').textContent = nv > 8 ? nv + ' variables' : '';
+      // si la caja que cambió quedó fuera de la vista del panel, se lo desplaza (solo el panel, no la ventana)
+      const cajaCam = mem.querySelector('.paso-caja.cambio');
+      if (cajaCam) { const arr = cajaCam.offsetTop - mem.offsetTop, ab = arr + cajaCam.offsetHeight; if (arr < mem.scrollTop) mem.scrollTop = arr - 8; else if (ab > mem.scrollTop + mem.clientHeight) mem.scrollTop = ab - mem.clientHeight + 8; }
       $('pasoCuenta').innerHTML = cuenta(p);
       const veces = pasos.filter((q) => q.l === p.l).length, vez = pasos.slice(0, pos + 1).filter((q) => q.l === p.l).length;
       $('pasoVuelta').textContent = veces > 1 ? '↻ vuelta ' + vez : '';
