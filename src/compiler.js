@@ -903,7 +903,7 @@
       if (!this.funcs.has('main')) this.err("no hay función main(): el programa empieza en 'main() { ... }'", 1);
       else {
         const mf = this.funcs.get('main');
-        if (this.items.mainSinTipo) this.err("falta el tipo de la función 'main': gcc 14 no lo acepta (gcc 13 solo avisaba). Se escribe int main() { ... }", this.items.mainSinTipo, 'POR-006');
+        if (this.items.mainSinTipo) this.warn("falta el tipo de la función 'main': gcc 13 lo acepta con un aviso, pero Programiz y gcc 14 lo rechazan. Se escribe int main() { ... }", this.items.mainSinTipo, 'POR-006');
         if (mf.ret === 'void') this.warn("main tiene que devolver int: con 'void main' funciona en algunos compiladores (Code::Blocks), pero gcc avisa", mf.line, 'POR-005', 'FUN-023');
         if (mf.params.length === 1) this.warn("main recibe cero parámetros o dos (argc y argv), no uno solo", mf.line, 'FUN-025');
       }
@@ -916,7 +916,7 @@
       while (ch) { ch = false; for (const f of this.funcs.values()) if (!f.async) for (const c of f.calls) { const g = this.funcs.get(c); if (g && g.async) { f.async = true; ch = true; break; } } }
       if (this.opts.yieldLoops) for (const f of this.funcs.values()) f.async = true;
       // 3) código
-      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
+      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,tr:$rt.tr,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
       for (const it of this.items) if (it.k === 'decl') out.push(this.declCode(it, true));
       const fcs = [];
       for (const it of this.items) if (it.k === 'func') fcs.push(this.funcCode(it));
@@ -944,10 +944,11 @@
       const ps = [];
       for (const p of f.params) { this.declare(p.name, p.array ? { type: p.type, js: 'v_' + p.name, assigned: true, array: true, ndims: p.dims, param: true } : { type: p.type, js: 'v_' + p.name, assigned: true, scalar: true, param: true }, p.line); ps.push('v_' + p.name); }
       const body = this.stmtList(f.body.body);
+      const trazaFin = this.opts.trace && f.name === 'main' ? '\n$.tr(0,' + this.trazaVars() + ');' : '';   // estado final del programa
       this.pop();
       if (info.ret !== 'void' && f.name !== 'main' && !this.alwaysReturns(f.body)) { let hayRet = false; each(f.body, (x) => { if (x.k === 'return') hayRet = true; }); this.warn("la función '" + f.name + "' puede terminar sin ejecutar 'return' en algún caso: en C devuelve un valor basura. Agrega un return al final", f.body.end || f.line, hayRet ? 'FUN-012' : 'FUN-011'); }
       this.cur = null;
-      const tail = f.name === 'main' ? '\nreturn 0;' : '';
+      const tail = f.name === 'main' ? trazaFin + '\nreturn 0;' : '';
       if (f.name === 'main') ps.forEach((q, i) => { ps[i] = i === 0 ? q + '=1' : i === 1 ? q + '=[$.cstr("./a.out")]' : q; });
       let temps = ''; for (let i = 1; i <= this.ntemp; i++) temps += 'let $a' + i + ',$i' + i + ';';
       return (info.async ? 'async ' : '') + 'function f_' + f.name + '(' + ps.join(',') + '){let $t;' + temps + this.fnHoist.join('') + '\n' + body + tail + '\n}';
@@ -956,7 +957,23 @@
       arr.forEach((s, i) => { const nx = arr[i + 1]; if (s.k === 'return' && nx && nx.k === 'expr' && nx.e && nx.e.k === 'call') this.warn("esta instrucción viene después de un 'return': nunca se ejecuta", nx.line || this.curLine, 'PRF-042'); });
       return arr.map((s) => this.stmt(s)).join('\n');
     }
+    // Paso a paso (opts.trace): antes de cada instrucción se avisa la línea y el valor de las variables visibles
     stmt(s) {
+      const r = this.stmt0(s);
+      if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl' || s.k === 'while') return r;
+      return '$.tr(' + s.line + ',' + this.trazaVars() + ');' + (r.startsWith('{') ? '' : '\n') + r;
+    }
+    // Paso a paso: cada vez que se evalúa la condición de un lazo se graba el resultado (k = 1 verdadera, 0 falsa)
+    trazaCond(c, line) {
+      if (!this.opts.trace) return c;
+      return '($t=(' + c + '),$.tr(' + line + ',' + this.trazaVars() + ',$t?1:0),$t)';
+    }
+    trazaVars() {
+      const vis = new Map();
+      for (const sc of this.scopes) for (const [nombre, info] of sc) if (info && info.js && !info.array && !info.param && /^[A-Za-z_]\w*$/.test(nombre)) vis.set(nombre, info.js);
+      return '{' + Array.from(vis, ([n, j]) => JSON.stringify(n) + ':' + j).join(',') + '}';
+    }
+    stmt0(s) {
       if (s.line) this.curLine = s.line;
       switch (s.k) {
         case 'block': { this.push(); const b = this.stmtList(s.body); this.pop(); return '{\n' + b + '\n}'; }
@@ -1005,7 +1022,7 @@
           this.loopStack.push(s); this.push(); const b = this.bodyStmt(s.body); this.pop(); this.loopStack.pop();
           this.asignarLog(sw);
           this.checkEmptyBody(s, 'while'); this.checkLoop(s, 'while');
-          return 'while (' + c + ') ' + this.loopWrap(b);
+          return 'while (' + this.trazaCond(c, s.line) + ') ' + this.loopWrap(b);
         }
         case 'do': { const sd = this.assignLog.length; this.loopStack.push(s); this.push(); const b = this.bodyStmt(s.body); this.pop(); this.loopStack.pop(); this.asignarLog(sd); this.checkCondAssign(s.c); this.checkLoop(s, 'do-while'); return 'do ' + this.loopWrap(b) + ' while (' + this.cond(s.c) + ');'; }
         case 'for': {
@@ -1022,7 +1039,7 @@
           this.asignarLog(sf);
           this.pop();
           this.checkEmptyBody(s, 'for'); this.checkLoop(s, 'for');
-          return 'for (' + init + ';' + c + ';' + st + ') ' + this.loopWrap(b);
+          return 'for (' + init + ';' + (c ? this.trazaCond(c, s.line) : '') + ';' + (st && this.opts.trace ? '$.tr(' + s.line + ',' + this.trazaVars() + ',2),' + st : st) + ') ' + this.loopWrap(b);
         }
         case 'return': {
           const rt = this.cur.ret;
@@ -2695,7 +2712,7 @@
   function reglasKB(g, items) { new Reglas(g, items).run(); }
 
   const CODIGOS = [
-    [/falta el tipo de la función/, 'sin-tipo-retorno'],
+    [/falta el tipo de la función/, 'sin-tipo-retorno'],  // ahora es aviso (W-)
     [/comparar un decimal|a < b < c|XOR|operación de bits/, 'comparacion'], [/sin condición de corte|nunca termina|no termina nunca|probable que nunca/, 'bucle-infinito'],
     [/falta un ';'/, 'falta-punto-coma'], [/falta cerrar la llave/, 'llave-sin-cerrar'],
     [/a scanf le falta el '&'|scanf necesita '&'/, 'scanf-sin-amp'], [/scanf pide leer/, 'scanf-faltan-variables'], [/scanf lee|scanf:|texto del scanf|al final del scanf/, 'scanf-formato'], [/printf:|printf pide|printf recibe/, 'printf-formato'],

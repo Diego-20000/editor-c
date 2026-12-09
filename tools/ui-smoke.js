@@ -893,22 +893,22 @@ async function entrenadorSuite(browser, target, mobile) {
   await shot('3-sin-respuesta');
   await openSettings();
   ok(/Casos para enviar \(1\)/.test(await page.textContent('#casosBtn')), 'sin explicación: el caso quedó guardado (contador en Ajustes)');
-  await page.evaluate(() => { window.CONFIG.WHATSAPP_NUMERO = ''; });   // las pruebas de «sin número» parten de la configuración vacía
+  await page.evaluate(() => { window.CONFIG.CORREO = ''; });   // las pruebas de «sin correo» parten de la configuración vacía
   await H.tap('#casosBtn');
   await page.waitForSelector('#dCasos[open]');
   const prev = await page.textContent('#cPrev');
   ok(prev.includes('zzz error inventado') && prev.includes('printf("%d\\n", A);') && /```c/.test(prev), 'casos: la vista previa muestra el mensaje y el código que se enviaría');
   ok(!/Pérez|Ana|5° 2da|Lenguajes Electrónicos/.test(prev), 'casos: sin nombre ni datos personales (se quitó la cabecera)');
   ok(/Nada se envía solo/.test(await page.textContent('#dCasos')) && /sin nombre ni datos personales/i.test(await page.textContent('#dCasos')), 'casos: aviso de privacidad visible');
-  const href0 = await page.getAttribute('#cWa', 'href');
-  ok(/^https:\/\/wa\.me\/\?text=/.test(href0) && decodeURIComponent(href0).includes('zzz error inventado'), 'WhatsApp sin número: abre wa.me sin destinatario con el texto armado');
-  ok(/sin destinatario/.test(await page.textContent('#cNota')), 'WhatsApp sin número: lo dice');
-  ok((await page.getAttribute('#cWa', 'target')) === '_blank' && /noopener/.test(await page.getAttribute('#cWa', 'rel')), 'WhatsApp: pestaña nueva con rel=noopener');
-  await page.evaluate(() => { window.CONFIG.WHATSAPP_NUMERO = '5491112345678'; });
+  const href0 = await page.getAttribute('#cMail', 'href');
+  ok(/^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=&su=/.test(href0) && decodeURIComponent(href0).includes('zzz error inventado'), 'correo sin dirección: abre el redactor de Gmail sin destinatario con el texto armado');
+  ok(/sin destinatario/.test(await page.textContent('#cNota')), 'correo sin dirección: lo dice');
+  ok((await page.getAttribute('#cMail', 'target')) === '_blank' && /noopener/.test(await page.getAttribute('#cMail', 'rel')), 'correo: pestaña nueva con rel=noopener');
+  await page.evaluate(() => { window.CONFIG.CORREO = 'prueba@example.com'; });
   await H.tap('#cList input[type=checkbox]'); await H.tap('#cList input[type=checkbox]');
-  const href1 = await page.getAttribute('#cWa', 'href');
-  ok(/^https:\/\/wa\.me\/5491112345678\?text=/.test(href1) && !/sin destinatario/.test(await page.textContent('#cNota')), 'WhatsApp con número configurado: enlace wa.me/<número>?text=…');
-  await page.evaluate(() => { window.CONFIG.WHATSAPP_NUMERO = ''; });
+  const href1 = await page.getAttribute('#cMail', 'href');
+  ok(/^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=prueba%40example\.com&su=/.test(href1) && !/sin destinatario/.test(await page.textContent('#cNota')), 'correo con dirección configurada: redactor de Gmail con to=<dirección>');
+  await page.evaluate(() => { window.CONFIG.CORREO = ''; });
   await shot('4-casos');
   // copiar: éxito y portapapeles bloqueado
   await page.evaluate(() => { window.__copiado = null; navigator.clipboard.writeText = (t) => { window.__copiado = t; return Promise.resolve(); }; });
@@ -931,7 +931,7 @@ async function entrenadorSuite(browser, target, mobile) {
   await H.tap('#toast button:has-text("Deshacer")');
   ok((await page.locator('#cList li').count()) === 1, 'Deshacer devuelve el caso');
   await H.tap('#cDelAll');
-  ok((await page.locator('#cList li').count()) === 0 && !(await vis('#cWa')), 'Borrar todos');
+  ok((await page.locator('#cList li').count()) === 0 && !(await vis('#cMail')), 'Borrar todos');
   await closeDlg();
   // desde Ajustes
   await page.evaluate((r) => window.__editorc.showDiag(r), DESCONOCIDO);

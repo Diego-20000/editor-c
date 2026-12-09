@@ -19,7 +19,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); } else {
     const dir = () => (fs.existsSync(path.join(dirUsuario, 'index.html')) ? dirUsuario : dirEmbebida);
     // gcc real (opcional): viene dentro de la app, en resources/gcc; sin esa carpeta el editor funciona igual
     const gcc = path.join(process.resourcesPath || '', 'gcc', 'bin', 'gcc.exe');
-    try { servidor = await crearServidor(dir, PUERTO, { gcc: fs.existsSync(gcc) ? gcc : '', marcar: true, actualizar: () => actualizar(dirUsuario, dirEmbebida) }); }
+    try { servidor = await crearServidor(dir, PUERTO, { gcc: fs.existsSync(gcc) ? gcc : '', sandbox: path.join(process.resourcesPath || '', 'sandbox', 'sandbox.exe'), marcar: true, actualizar: () => actualizar(dirUsuario, dirEmbebida) }); }
     catch (e) { dialog.showErrorBox('Editor C', 'No se pudo abrir: otro programa está usando los puertos 8137 a 8147 de esta computadora. Ciérralo y vuelve a abrir Editor C.'); app.quit(); return; }
     // el puerto es parte de la dirección donde el navegador guarda los programas: si no es el de siempre, lo guardado no aparece
     if (servidor.port !== PUERTO) dialog.showMessageBox({ type: 'warning', title: 'Editor C', message: 'El puerto ' + PUERTO + ' está ocupado por otro programa.', detail: 'Editor C se abrió en el puerto ' + servidor.port + ' y tus programas guardados no van a aparecer en esta ventana. Cierra el otro programa y vuelve a abrir Editor C: se conservan.' });

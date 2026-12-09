@@ -32,13 +32,14 @@
     <button id="ayudaBtn" class="btn" title="Ayuda: busca una duda de C o de un error" aria-label="Ayuda" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-ayuda"/></svg><span>Ayuda</span></button>
     <details class="more" id="more"><summary class="btn" aria-label="Más opciones"><svg class="i" aria-hidden="true"><use href="#i-mas-menu"/></svg><span>Más</span></summary>
     <div class="menu">
-      <button id="exBtn" class="btn" title="Programas de ejemplo ordenados por tema" aria-label="Ejemplos"><svg class="i" aria-hidden="true"><use href="#i-abrir"/></svg><span class="l">Ejemplos</span></button>
       <button id="ordenar" class="btn" title="Acomoda la sangría y los espacios del código, sin cambiar lo que hace (Ctrl+Z lo deshace)" aria-label="Ordenar código"><svg class="i" aria-hidden="true"><use href="#i-editar"/></svg><span class="l">Ordenar</span></button>
+      <button id="pasoBtn" class="btn" title="Ver el programa ejecutarse paso a paso: la línea, la memoria y cada cuenta" aria-label="Paso a paso"><svg class="i" aria-hidden="true"><use href="#i-ejecutar"/></svg><span class="l">Paso a paso</span></button>
       <button id="pruebas" class="btn" title="Guardar varias entradas con el programa y ejecutarlas todas juntas" aria-label="Pruebas"><svg class="i" aria-hidden="true"><use href="#i-ejecutar"/></svg><span class="l">Pruebas</span></button>
-      <button id="shot" class="btn" title="Descargar una imagen PNG con el código y la salida" aria-label="Captura"><svg class="i" aria-hidden="true"><use href="#i-captura"/></svg><span class="l">Captura</span></button>
+      <button id="shot" class="btn grp" title="Descargar una imagen PNG con el código y la salida" aria-label="Captura"><svg class="i" aria-hidden="true"><use href="#i-captura"/></svg><span class="l">Captura</span></button>
       <button id="save" class="btn" title="Descargar como archivo .c (Ctrl+S)" aria-label="Guardar .c"><svg class="i" aria-hidden="true"><use href="#i-descargar"/></svg><span class="l">Guardar .c</span></button>
+      <button id="exBtn" class="btn grp" title="Programas de ejemplo ordenados por tema" aria-label="Ejemplos"><svg class="i" aria-hidden="true"><use href="#i-abrir"/></svg><span class="l">Ejemplos</span></button>
       <button id="enlace" class="btn" title="Armar un enlace para abrir este programa en otro dispositivo" aria-label="Pasar a otro dispositivo"><svg class="i" aria-hidden="true"><use href="#i-dispositivo"/></svg><span class="l">Pasar a otro dispositivo</span></button>
-      <button id="avisar" class="btn" title="Mandarle a Diego tu programa y el mensaje que te dio, por WhatsApp" aria-label="Avisar a Diego"><svg class="i" aria-hidden="true"><use href="#i-avisar"/></svg><span class="l">Avisar a Diego</span></button>
+      <button id="avisar" class="btn grp" title="Mandarle a Diego tu programa y el mensaje que te dio, por correo" aria-label="Avisar a Diego"><svg class="i" aria-hidden="true"><use href="#i-avisar"/></svg><span class="l">Avisar a Diego</span></button>
       <button id="settings" class="btn" title="Ajustes: mis datos, tema, tamaño de letra" aria-label="Ajustes"><svg class="i" aria-hidden="true"><use href="#i-ajustes"/></svg><span class="l">Ajustes</span></button>
     </div></details>
   </div>
@@ -156,7 +157,7 @@
   </fieldset>
   <fieldset id="gccSet" hidden><legend>gcc real (avanzado)</legend>
     <div class="group"><label class="chk"><input type="checkbox" id="gccRealChk" role="switch"> Activar el botón «gcc real»</label></div>
-    <p class="foot">Compila y ejecuta con gcc 13 de verdad. Ojo: el programa corre directamente en esta computadora, con tus permisos, y no dentro del editor: úsalo solo con programas tuyos. Apagado por defecto.</p>
+    <p class="foot">Compila y ejecuta con gcc 13 de verdad. En Windows el programa corre aislado (sin red, sin escribir archivos, con límites de memoria y de tiempo) y no se aceptan funciones como system o fopen ni otros archivos cabecera que los de la materia. Aun así no es tan seguro como «Ejecutar»: úsalo solo con programas tuyos. Se apaga solo al cerrar la app.</p>
   </fieldset>
   <fieldset><legend>Versión</legend>
     <div class="group"><div class="srow"><span id="verTxt">Versión</span><button id="updBtn" class="btn" type="button">Buscar actualización</button></div></div>
@@ -169,7 +170,7 @@
   <fieldset><legend>Material de estudio</legend>
     <p class="lead">Libro de problemas resueltos paso a paso con el método de la materia (algoritmo, diagrama N-S y verificación). Es opcional y no cambia nada del editor.</p>
     <div class="group"><div class="srow"><span>Muestra gratis (PDF)</span><a class="btn" href="https://diego-20000.github.io/mprdp/muestra-MPRDP.pdf" target="_blank" rel="noopener">Ver muestra</a></div></div>
-    <div class="group"><div class="srow"><span>Consultar por el libro</span><a class="btn" href="https://wa.me/5491137781528?text=Hola%2C%20quiero%20consultar%20por%20el%20libro%20de%20problemas%20resueltos." target="_blank" rel="noopener">WhatsApp</a></div></div>
+    <div class="group"><div class="srow"><span>Consultar por el libro</span><a id="libroMail" class="btn" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=artprogramsstudio%40gmail.com&amp;su=Consulta%20por%20el%20libro" target="_blank" rel="noopener">Escribir por correo</a></div></div>
   </fieldset>
   <fieldset><legend>Casos para enviar</legend>
     <p class="lead">Cuando el editor no sabe explicar algo, guarda el caso solo en este dispositivo. Nada se envía solo: tú miras qué se manda y eliges si se lo envías a Diego.</p>
@@ -195,9 +196,9 @@
   <ul>
     <li><b>Captura:</b> la imagen lleva los datos que cargaste en Ajustes. Revísala antes de compartirla.</li>
     <li><b>Pasar a otro dispositivo:</b> el enlace contiene tu programa. Cualquiera que lo reciba puede verlo, así que cuídalo como un archivo.</li>
-    <li><b>Avisar a Diego:</b> ves una vista previa de lo que se manda (sin nombre ni datos personales) y tú decides si lo envías por WhatsApp.</li>
+    <li><b>Avisar a Diego:</b> ves una vista previa de lo que se manda (sin nombre ni datos personales) y tú decides si lo envías por correo (Diego verá tu dirección de correo).</li>
     <li><b>Exportar y Guardar .c:</b> son archivos que quedan en tu dispositivo.</li>
-    <li><b>Material de estudio (libro):</b> los dos botones abren una página externa (GitHub o WhatsApp) solo si los tocas. El editor no muestra avisos ni propaganda en ningún otro lugar.</li>
+    <li><b>Material de estudio (libro):</b> los dos botones abren una página externa (GitHub o Gmail) solo si los tocas. El editor no muestra avisos ni propaganda en ningún otro lugar.</li>
     <li><b>Descargar la app para Windows:</b> te lleva a GitHub, que ve tu dirección IP como cualquier página que visites.</li>
   </ul>
   <h3>Qué no hace</h3>
@@ -327,13 +328,34 @@
     <h3>Vista previa de lo que se enviaría</h3>
     <pre class="prev" id="cPrev" tabindex="0" aria-label="Vista previa del texto que se enviaría"></pre>
     <p class="fine" id="cNota" role="status"></p>
+    <p class="fine">Se abre el redactor de Gmail con el mensaje listo (necesitas una cuenta de Google). Si no se abre, usa «Copiar» y escríbele a <b>artprogramsstudio@gmail.com</b>. Diego verá la dirección desde la que escribes.</p>
     <div class="drow">
-      <a id="cWa" class="btn primary" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+      <a id="cMail" class="btn primary" href="https://mail.google.com/mail/?view=cm&fs=1" target="_blank" rel="noopener noreferrer">Enviar por correo</a>
       <button id="cCopy" class="btn" type="button">Copiar</button>
       <button id="cDl" class="btn" type="button">Descargar archivo .json</button>
     </div>
   </div>
   <div class="drow"><button id="cDelAll" class="btn danger" type="button">Borrar todos</button><button class="btn primary" type="button" data-close>Cerrar</button></div>
+</dialog>
+
+<dialog id="dPaso" aria-labelledby="tPaso" class="wide paso">
+  <h2 id="tPaso">Paso a paso</h2>
+  <p class="fine" id="pasoAviso" role="status"></p>
+  <div class="drow paso-bar">
+    <button id="pasoRei" class="btn" type="button">Reiniciar</button>
+    <button id="pasoAtr" class="btn" type="button">Atrás</button>
+    <button id="pasoSig" class="btn primary" type="button">Siguiente</button>
+    <button id="pasoRep" class="btn" type="button">Reproducir</button>
+  </div>
+  <div class="paso-cols">
+    <div class="paso-box"><h3>Programa <span id="pasoNum" class="muted"></span></h3><div id="pasoCod" class="paso-cod"></div></div>
+    <div class="paso-der">
+      <div class="paso-box"><h3>Memoria <span id="pasoMemN" class="muted"></span></h3><div id="pasoMem" class="paso-mem"></div></div>
+      <div class="paso-box"><h3>Este paso <span id="pasoVuelta" class="paso-vuelta"></span></h3><div id="pasoCuenta" class="paso-cuenta" aria-live="polite"></div></div>
+      <div class="paso-box"><h3>Pantalla</h3><pre id="pasoPant" class="paso-pant"></pre></div>
+    </div>
+  </div>
+  <div class="drow"><button class="btn primary" type="button" data-close>Cerrar</button></div>
 </dialog>
 
 <div class="bubble" id="bubble" role="dialog" aria-label="¿Qué es esto?" hidden></div>
