@@ -1046,22 +1046,22 @@
   function pintarVistaCasos() {
     const sel = casosLista().filter((c) => casosSel.has(Compartir.clave(c)));
     casosSelLista = sel;
-    const wa = $('cWa'), cfgNum = (window.CONFIG && CONFIG.WHATSAPP_NUMERO) || '';
+    const wa = $('cMail'), cfgCorreo = (window.CONFIG && CONFIG.CORREO) || '';
     if (!sel.length) {
       casosTexto = ''; $('cPrev').textContent = '(elige al menos un caso)'; $('cNota').textContent = '';
       wa.setAttribute('aria-disabled', 'true'); wa.removeAttribute('href'); $('cCopy').disabled = true; $('cDl').disabled = true;
       return;
     }
-    const nota = $('cNota2').value, texto = Compartir.mensajeWhatsApp(sel, nota), url = Compartir.urlWhatsApp(texto, cfgNum);
+    const nota = $('cNota2').value, texto = Compartir.mensajeWhatsApp(sel, nota), url = Compartir.urlCorreo(texto, cfgCorreo, 'Editor C: caso de un alumno');
     casosTexto = Compartir.textoCompleto || texto;
     let enviado = texto;
-    if (Compartir.recortado) { try { enviado = decodeURIComponent(url.slice(url.indexOf('?text=') + 6)); } catch (e) { enviado = texto; } }
+    if (Compartir.recortado) { try { enviado = decodeURIComponent(url.slice(url.indexOf('&body=') + 6)); } catch (e) { enviado = texto; } }
     $('cPrev').textContent = enviado;
     wa.setAttribute('href', url); wa.removeAttribute('aria-disabled'); $('cCopy').disabled = false; $('cDl').disabled = false;
     const notas = [];
     if (casosMem.length) notas.push('Este dispositivo no dejó guardar el caso (poco espacio o modo privado): sirve para enviarlo ahora, pero se pierde al cerrar la página.');
-    if (!cfgNum) notas.push('Todavía no está configurado el número de Diego: WhatsApp se abre sin destinatario y eliges tú a quién mandarlo.');
-    if (Compartir.recortado) notas.push('El texto es largo y por WhatsApp va recortado (es lo que ves arriba). Usa «Copiar» para tener el texto completo.');
+    if (!cfgCorreo) notas.push('Todavía no está configurado el correo de Diego: el redactor se abre sin destinatario y escribes tú a quién mandarlo.');
+    if (Compartir.recortado) notas.push('El texto es largo y por correo va recortado (es lo que ves arriba). Usa «Copiar» para tener el texto completo.');
     $('cNota').textContent = notas.join(' ');
   }
   $('cNota2').addEventListener('input', () => pintarVistaCasos());
@@ -1077,8 +1077,8 @@
   });
   $('cCopy').addEventListener('click', () => {
     copyText(casosTexto, dCasos).then((ok) => {
-      if (ok) { toast('Texto copiado. Pégalo en el chat que quieras.'); return; }
-      $('cNota').textContent = 'El navegador no dejó copiar. Toca el texto de la vista previa, cópialo a mano y pégalo en el chat.';
+      if (ok) { toast('Texto copiado. Pégalo donde quieras.'); return; }
+      $('cNota').textContent = 'El navegador no dejó copiar. Toca el texto de la vista previa, cópialo a mano y pégalo donde quieras.';
       const r = document.createRange(); r.selectNodeContents($('cPrev')); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); $('cPrev').focus();
     });
   });
@@ -1094,8 +1094,8 @@
     casosSel = new Set(); pintarCasos();
     toast('Se borraron ' + todos.length + (todos.length === 1 ? ' caso.' : ' casos.'), 'Deshacer', () => { todos.forEach((c) => guardarConRespaldo(c)); casosSel = new Set(todos.map((c) => Compartir.clave(c))); pintarCasos(); });
   });
-  // un enlace de WhatsApp sin casos elegidos no debe abrirse
-  $('cWa').addEventListener('click', (e) => { if ($('cWa').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+  // un enlace de correo sin casos elegidos no debe abrirse
+  $('cMail').addEventListener('click', (e) => { if ($('cMail').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
 
   /* selector segmentado (role=radiogroup): el valor está en data-v de cada botón */
   function segSet(g, v) { g.querySelectorAll('button').forEach((b) => { const on = b.dataset.v === String(v); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; }); }
