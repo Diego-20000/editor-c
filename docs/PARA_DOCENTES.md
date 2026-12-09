@@ -38,7 +38,7 @@ En Ajustes → **«Privacidad»** el alumno encuentra, en lenguaje simple, qué 
 
 
 - El código del alumno **no sale de su dispositivo**. No hay cuentas ni analítica.
-- La única salida de datos es **el botón «Avisar a Diego»**: el alumno escribe qué pasó, ve la vista previa de todo lo que se enviaría (sin nombre ni datos personales) y recién ahí lo manda por WhatsApp. Nunca se envía solo.
+- La única salida de datos es **el botón «Avisar a Diego»**: el alumno escribe qué pasó, ve la vista previa de todo lo que se enviaría (sin nombre ni datos personales) y recién ahí lo manda por correo (se abre el redactor de Gmail con el mensaje listo; quien lo recibe ve la dirección de quien escribe). Nunca se envía solo.
 
 ## Problemas o ideas
 Escríbele al autor, Diego Segurotti (ArtPrograms Studio), con «Avisar a Diego» desde el editor o por el repositorio: https://github.com/Diego-20000/editor-c

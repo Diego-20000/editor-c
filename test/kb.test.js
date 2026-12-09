@@ -204,6 +204,12 @@ t('mensajeWhatsApp: título, versión, diagnóstico, código y línea de datos',
   ok(m.includes('```c\n' + c.codigo + '\n```')); const ult = m.split('\n').pop(); ok(ult.startsWith('#DATOS {')); eq(JSON.parse(ult.slice(7)).casos[0].codigo, c.codigo);
   ok(Compartir.mensajeWhatsApp([c, c]).includes('Caso 2') && Compartir.mensajeWhatsApp([c, c]).includes('2 casos'));
 });
+t('urlCorreo: Gmail con destinatario, asunto y texto codificados', () => {
+  const u = Compartir.urlCorreo('hola ñ & 1\nlinea', 'a.b+c@x.com', 'Asunto ñ');
+  eq(u, 'https://mail.google.com/mail/?view=cm&fs=1&to=a.b%2Bc%40x.com&su=' + encodeURIComponent('Asunto ñ') + '&body=' + encodeURIComponent('hola ñ & 1\nlinea'));
+  ok(Compartir.urlCorreo('x', 'mal<>"correo@x.com', '').indexOf('&to=mal') > 0 && !/[<>"]/.test(decodeURIComponent(Compartir.urlCorreo('x', 'mal<>"correo@x.com', '').split('&to=')[1].split('&su=')[0])), 'se limpian los caracteres raros del destinatario');
+  const l = Compartir.urlCorreo('ñ'.repeat(5000), 'a@b.co', 'a'), b = decodeURIComponent(l.split('&body=')[1]); ok(l.length < 3000 && b.endsWith('Copiar)'), 'texto largo: recortado con aviso');
+});
 t('urlWhatsApp: con y sin número, y codificado', () => {
   eq(Compartir.urlWhatsApp('hola ñ & 1', ''), 'https://wa.me/?text=' + encodeURIComponent('hola ñ & 1'));
   eq(Compartir.urlWhatsApp('hola', '+54 9 11 5555-4444'), 'https://wa.me/5491155554444?text=hola'); eq(Compartir.urlWhatsApp('x'), 'https://wa.me/?text=x');
@@ -250,7 +256,7 @@ t('importar: código entre 4000 y 8000 se recorta; más de 200 casos se ignoran;
   eq(Compartir.importarJSON(JSON.stringify({ formato: 'casos-sin-respuesta-v1', casos: muchos })).casos.length, 200);
   Compartir.importarJSON('{"formato":"casos-sin-respuesta-v1","casos":[{"__proto__":{"polluted":1},"v":1,"codigo":"x","diag":{"msg":"m"}}]}'); ok(({}).polluted === undefined);
 });
-t('config: forma', () => { ok(/^(|\d{10,15})$/.test(CONFIG.WHATSAPP_NUMERO), 'solo dígitos con código de país'); ok(typeof CONFIG.VERSION === 'string' && CONFIG.VERSION.length > 0); });
+t('config: forma', () => { ok(/^(|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,})$/.test(CONFIG.CORREO), 'una dirección de correo o vacío'); ok(!('WHATSAPP_NUMERO' in CONFIG), 'el número personal ya no está en el código'); ok(typeof CONFIG.VERSION === 'string' && CONFIG.VERSION.length > 0); });
 
 /* ---------- tools/kb-agregar-caso.js ---------- */
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'kbtest-'));

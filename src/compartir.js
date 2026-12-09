@@ -180,6 +180,14 @@
     return base + encodeURIComponent(bienFormado(t));
   }
 
+  /* Correo: abre el redactor de Gmail en el navegador con destinatario, asunto y texto (mismo recorte que WhatsApp) */
+  function urlCorreo(texto, correo, asunto) {
+    var u = urlWhatsApp(texto, '');
+    var t = decodeURIComponent(u.slice(u.indexOf('?text=') + 6));
+    var para = String(correo == null ? '' : correo).replace(/[^A-Za-z0-9._%+@-]/g, '');
+    return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(para) + '&su=' + encodeURIComponent(asunto || 'Editor C') + '&body=' + encodeURIComponent(bienFormado(t));
+  }
+
   /* ---------- exportar e importar ---------- */
 
   function exportarJSON(casos, opts) {
@@ -244,7 +252,7 @@
   var api = {
     FORMATO: FORMATO, MAX_CODIGO: MAX_CODIGO, MAX_CASOS: MAX_CASOS, LIMITE_URL: LIMITE_URL, AVISO_RECORTE: AVISO,
     nuevoCaso: nuevoCaso, guardar: guardar, listar: listar, borrar: borrar, clave: clave,
-    mensajeWhatsApp: mensajeWhatsApp, urlWhatsApp: urlWhatsApp, exportarJSON: exportarJSON, importarJSON: importarJSON,
+    mensajeWhatsApp: mensajeWhatsApp, urlWhatsApp: urlWhatsApp, urlCorreo: urlCorreo, exportarJSON: exportarJSON, importarJSON: importarJSON,
     textoCompleto: '', recortado: false
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
