@@ -3,7 +3,7 @@
    Vacío = el botón abre el redactor sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: 'ab251bb4009d' };
+  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: '23168a683486' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);

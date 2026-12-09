@@ -2320,12 +2320,18 @@ self.postMessage({ type: 'ready' });`;
     let tk = '', ver = '', so = '', hay = false;
     const btn = $('gccBtn'), chk = $('gccRealChk');
     const pinta = () => { btn.hidden = !(hay && chk.checked); };
-    chk.checked = store.get('gccreal', '') === '1';
-    chk.addEventListener('change', () => { store.set('gccreal', chk.checked ? '1' : '0'); pinta(); });
+    // el interruptor vive en el servidor local (apagado en cada inicio de la app): la página solo lo pide y lo refleja
+    chk.checked = false;
+    chk.addEventListener('change', () => {
+      const quiere = chk.checked; chk.disabled = true;
+      fetch('/api/gcc-activar', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': tk }, body: JSON.stringify({ on: quiere }) })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('http')))).then((j) => { chk.checked = !!j.activo; })
+        .catch(() => { chk.checked = false; }).then(() => { chk.disabled = false; pinta(); });
+    });
     fetch('/api/info', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j || !j.gcc || typeof j.token !== 'string') return;
       tk = j.token; ver = String(j.version || '').slice(0, 20); so = j.so === 'windows' ? 'Windows' : 'Linux';
-      hay = true; $('gccSet').hidden = false; pinta();
+      hay = true; chk.checked = j.activo === true; $('gccSet').hidden = false; pinta();
     }).catch(() => { /* sin gcc: nada que mostrar */ });
     btn.addEventListener('click', () => {
       if (btn.disabled) return;

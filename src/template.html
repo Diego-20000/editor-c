@@ -144,7 +144,7 @@
   </fieldset>
   <fieldset id="gccSet" hidden><legend>gcc real (avanzado)</legend>
     <div class="group"><label class="chk"><input type="checkbox" id="gccRealChk" role="switch"> Activar el botón «gcc real»</label></div>
-    <p class="foot">Compila y ejecuta con gcc 13 de verdad. Ojo: el programa corre directamente en esta computadora, con tus permisos, y no dentro del editor: úsalo solo con programas tuyos. Apagado por defecto.</p>
+    <p class="foot">Compila y ejecuta con gcc 13 de verdad. En Windows el programa corre aislado (sin red, sin escribir archivos, con límites de memoria y de tiempo) y no se aceptan funciones como system o fopen ni otros archivos cabecera que los de la materia. Aun así no es tan seguro como «Ejecutar»: úsalo solo con programas tuyos. Se apaga solo al cerrar la app.</p>
   </fieldset>
   <fieldset><legend>Versión</legend>
     <div class="group"><div class="srow"><span id="verTxt">Versión</span><button id="updBtn" class="btn" type="button">Buscar actualización</button></div></div>
