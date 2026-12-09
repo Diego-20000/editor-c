@@ -258,6 +258,9 @@ dialog > .group { margin-top: 12px; }
 .more > summary { list-style: none; cursor: pointer; display: none; }
 .more > summary::-webkit-details-marker { display: none; }
 .menu { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+/* los botones van en grupos (trabajar el programa · entregar · otros · ayuda): una raya fina separa un grupo del siguiente */
+.menu .btn.grp { position: relative; margin-left: 10px; }
+.menu .btn.grp::before { content: ""; position: absolute; left: -8px; top: 22%; bottom: 22%; width: 1px; background: var(--line); }
 .menu .btn span.l { display: inline; }
 /* escritorio: título y Ejecutar/Detener/Ayuda en la primera fila, y el resto de los botones debajo (una fila menos que antes) */
 @media (min-width: 1100px) {
@@ -272,7 +275,8 @@ dialog > .group { margin-top: 12px; }
   .menu .btn, .bar .menu .btn { justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 16px; border-radius: 0; background: transparent; color: var(--text); font-weight: 500; font-size: 16px; width: 100%; max-width: none; position: relative; }
   .menu .btn .i { color: var(--accent); width: 20px; height: 20px; }
   .menu .btn span.l { display: inline; }
-  .menu .btn + .btn::before { content: ""; position: absolute; left: 52px; right: 0; top: 0; height: 1px; background: var(--line); }
+  .menu .btn.grp { margin-left: 0; }
+  .menu .btn.grp::before { content: ""; position: absolute; left: 16px; bottom: auto; width: auto; right: 16px; top: 0; height: 1px; background: var(--line); }
   .menu .btn.sel { max-width: none; padding-left: 52px; }
   .menu .btn.icon { min-width: 0; }
 }
