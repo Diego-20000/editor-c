@@ -19,6 +19,7 @@ function crearServidor(getDir, puertoBase, opts) {
   const gccRuta = opts.gcc || '';
   const token = crypto.randomBytes(16).toString('hex');
   let versionG = null;
+  let gccActivo = false;   // apagado en cada inicio: lo enciende el alumno desde Ajustes y vale hasta cerrar la app
   let puerto = puertoBase;
   const json = (rs, code, v) => { rs.statusCode = code; rs.setHeader('Content-Type', 'application/json; charset=utf-8'); rs.setHeader('Cache-Control', 'no-store'); rs.end(JSON.stringify(v)); };
   const mismoOrigen = (rq) => {
@@ -36,21 +37,28 @@ function crearServidor(getDir, puertoBase, opts) {
     if (u === '/api/info' && rq.method === 'GET') {
       if (!mismoOrigen(rq)) { rs.statusCode = 404; rs.end('no'); return; }
       if (gccRuta && versionG === null) versionG = versionGcc(gccRuta);
-      json(rs, 200, { gcc: !!gccRuta, version: versionG, so: process.platform === 'win32' ? 'windows' : 'linux', token }); return;
+      json(rs, 200, { gcc: !!gccRuta, activo: gccActivo, version: versionG, so: process.platform === 'win32' ? 'windows' : 'linux', token }); return;
     }
     if (u === '/api/actualizar') {   // «Buscar actualización» de Ajustes: la página no puede pedir la versión publicada (solo habla con 127.0.0.1), la pide el programa
       if (rq.method !== 'POST' || !mismoOrigen(rq) || !opts.actualizar || rq.headers['x-token'] !== token) { rs.statusCode = 404; rs.end('no'); return; }
       Promise.resolve().then(() => opts.actualizar()).then((r) => json(rs, 200, { version: r.version, changed: !!r.cambio }), (e) => json(rs, 200, { error: String(e && e.message || e) }));
       return;
     }
-    if (u === '/api/gcc') {
+    if (u === '/api/gcc-activar') {
       if (rq.method !== 'POST' || !mismoOrigen(rq) || !gccRuta || rq.headers['x-token'] !== token) { rs.statusCode = 404; rs.end('no'); return; }
+      let c = '';
+      rq.on('data', (d) => { c += d; if (c.length > 256) rq.destroy(); });
+      rq.on('end', () => { let p; try { p = JSON.parse(c); } catch (e) { json(rs, 400, { error: 'pedido invalido' }); return; } gccActivo = p && p.on === true; json(rs, 200, { activo: gccActivo }); });
+      return;
+    }
+    if (u === '/api/gcc') {
+      if (rq.method !== 'POST' || !mismoOrigen(rq) || !gccRuta || !gccActivo || rq.headers['x-token'] !== token) { rs.statusCode = 404; rs.end('no'); return; }
       let cuerpo = '', grande = false;
       rq.on('data', (d) => { cuerpo += d; if (cuerpo.length > (1 << 20)) { grande = true; rq.destroy(); } });
       rq.on('end', async () => {
         if (grande) return;
         let p; try { p = JSON.parse(cuerpo); } catch (e) { json(rs, 400, { error: 'pedido invalido' }); return; }
-        try { json(rs, 200, await compilarYEjecutar(gccRuta, { code: p.code, input: p.input })); } catch (e) { json(rs, 500, { error: 'no se pudo compilar' }); }
+        try { json(rs, 200, await compilarYEjecutar(gccRuta, { code: p.code, input: p.input }, { sandbox: opts.sandbox })); } catch (e) { json(rs, 500, { error: 'no se pudo compilar' }); }
       });
       return;
     }

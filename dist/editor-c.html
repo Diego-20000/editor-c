@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-1Ov+/38X8G38X4XVVpmIpMy4aW4lqDPeK2a3mnsmbqQ=' 'sha256-wEcGfBiCSYIcBXrOR6suuhroPO4d/UnZ9GqncUgYsrk=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-QohTF5K2h/liJuS7/2jAs5YUFDk0ZG1bKUui/36K/uw=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-vyhjSDxGM2pKA7O+deUs1OYNC1cszuprYWyVGMEU+9E=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-roqfeKHX31qnhNACUzx3ptrcftZMZBB97BGtw/Z3ojs=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-KAZ0iVwyMOp5tr8eg0gtgeYndi1eS38EmoM2nfL2jgw='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-1Ov+/38X8G38X4XVVpmIpMy4aW4lqDPeK2a3mnsmbqQ=' 'sha256-wEcGfBiCSYIcBXrOR6suuhroPO4d/UnZ9GqncUgYsrk=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-qGl+gP+QQ+IcbrB1Fnk6Pt5ZOy6uQoIPN6OQ/RN+5Zw=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-UbGiBMgUXk3ZII8lANx4AUm/j3yTqS+IPXtz4aC9wgo=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-roqfeKHX31qnhNACUzx3ptrcftZMZBB97BGtw/Z3ojs=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-KAZ0iVwyMOp5tr8eg0gtgeYndi1eS38EmoM2nfL2jgw='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>Editor C</title>
@@ -707,7 +707,7 @@ dialog.ayuda { overflow-x: hidden; }
   </fieldset>
   <fieldset id="gccSet" hidden><legend>gcc real (avanzado)</legend>
     <div class="group"><label class="chk"><input type="checkbox" id="gccRealChk" role="switch"> Activar el botón «gcc real»</label></div>
-    <p class="foot">Compila y ejecuta con gcc 13 de verdad. Ojo: el programa corre directamente en esta computadora, con tus permisos, y no dentro del editor: úsalo solo con programas tuyos. Apagado por defecto.</p>
+    <p class="foot">Compila y ejecuta con gcc 13 de verdad. En Windows el programa corre aislado (sin red, sin escribir archivos, con límites de memoria y de tiempo) y no se aceptan funciones como system o fopen ni otros archivos cabecera que los de la materia. Aun así no es tan seguro como «Ejecutar»: úsalo solo con programas tuyos. Se apaga solo al cerrar la app.</p>
   </fieldset>
   <fieldset><legend>Versión</legend>
     <div class="group"><div class="srow"><span id="verTxt">Versión</span><button id="updBtn" class="btn" type="button">Buscar actualización</button></div></div>
@@ -6930,12 +6930,18 @@ self.postMessage({ type: 'ready' });`;
     let tk = '', ver = '', so = '', hay = false;
     const btn = $('gccBtn'), chk = $('gccRealChk');
     const pinta = () => { btn.hidden = !(hay && chk.checked); };
-    chk.checked = store.get('gccreal', '') === '1';
-    chk.addEventListener('change', () => { store.set('gccreal', chk.checked ? '1' : '0'); pinta(); });
+    // el interruptor vive en el servidor local (apagado en cada inicio de la app): la página solo lo pide y lo refleja
+    chk.checked = false;
+    chk.addEventListener('change', () => {
+      const quiere = chk.checked; chk.disabled = true;
+      fetch('/api/gcc-activar', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': tk }, body: JSON.stringify({ on: quiere }) })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('http')))).then((j) => { chk.checked = !!j.activo; })
+        .catch(() => { chk.checked = false; }).then(() => { chk.disabled = false; pinta(); });
+    });
     fetch('/api/info', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j || !j.gcc || typeof j.token !== 'string') return;
       tk = j.token; ver = String(j.version || '').slice(0, 20); so = j.so === 'windows' ? 'Windows' : 'Linux';
-      hay = true; $('gccSet').hidden = false; pinta();
+      hay = true; chk.checked = j.activo === true; $('gccSet').hidden = false; pinta();
     }).catch(() => { /* sin gcc: nada que mostrar */ });
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
@@ -7031,7 +7037,7 @@ window.KB_DATA={"errores":[{"id":"ARR-001","categoria":"arreglos y textos","nomb
    (por ejemplo '5491112345678'). Vacío = el botón abre WhatsApp sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { WHATSAPP_NUMERO: '5491137781528', VERSION: '183ffb44025f' };
+  var CONFIG = { WHATSAPP_NUMERO: '5491137781528', VERSION: '8faa71b580df' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);

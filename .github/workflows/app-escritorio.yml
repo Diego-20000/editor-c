@@ -26,6 +26,12 @@ jobs:
           python-version: '3.12'
       - name: Armar el gcc mínimo (WinLibs, con suma de verificación)
         run: python app/preparar-gcc.py
+      - name: Compilar el ayudante de aislamiento (sandbox.exe)
+        shell: bash
+        run: |
+          # el gcc mínimo de la app no trae windows.h: se usa el MinGW-w64 que ya viene en el equipo de GitHub
+          gcc --version
+          gcc -Wall -Wextra -O2 -municode -static -o app/sandbox/sandbox.exe app/sandbox/sandbox.c -luserenv -ladvapi32
       - name: Instalar Electron y electron-builder
         working-directory: app
         run: npm install --no-audit --no-fund

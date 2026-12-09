@@ -20,6 +20,7 @@
       "servidor.js",
       "actualizar.js",
       "gcc.js",
+      "filtro.js",
       "site/**/*",
       "package.json"
     ],
@@ -48,6 +49,10 @@
       {
         "from": "gcc",
         "to": "gcc"
+      },
+      {
+        "from": "sandbox/sandbox.exe",
+        "to": "sandbox/sandbox.exe"
       }
     ]
   },
