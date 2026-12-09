@@ -916,7 +916,7 @@
       while (ch) { ch = false; for (const f of this.funcs.values()) if (!f.async) for (const c of f.calls) { const g = this.funcs.get(c); if (g && g.async) { f.async = true; ch = true; break; } } }
       if (this.opts.yieldLoops) for (const f of this.funcs.values()) f.async = true;
       // 3) código
-      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
+      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,tr:$rt.tr,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
       for (const it of this.items) if (it.k === 'decl') out.push(this.declCode(it, true));
       const fcs = [];
       for (const it of this.items) if (it.k === 'func') fcs.push(this.funcCode(it));
@@ -956,7 +956,16 @@
       arr.forEach((s, i) => { const nx = arr[i + 1]; if (s.k === 'return' && nx && nx.k === 'expr' && nx.e && nx.e.k === 'call') this.warn("esta instrucción viene después de un 'return': nunca se ejecuta", nx.line || this.curLine, 'PRF-042'); });
       return arr.map((s) => this.stmt(s)).join('\n');
     }
+    // Paso a paso (opts.trace): antes de cada instrucción se avisa la línea y el valor de las variables visibles
     stmt(s) {
+      const r = this.stmt0(s);
+      if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl') return r;
+      const vis = new Map();
+      for (const sc of this.scopes) for (const [nombre, info] of sc) if (info && info.js && !info.array && !info.param && /^[A-Za-z_]\w*$/.test(nombre)) vis.set(nombre, info.js);
+      const objeto = '{' + Array.from(vis, ([n, j]) => JSON.stringify(n) + ':' + j).join(',') + '}';
+      return '$.tr(' + s.line + ',' + objeto + ');' + (r.startsWith('{') ? '' : '\n') + r;
+    }
+    stmt0(s) {
       if (s.line) this.curLine = s.line;
       switch (s.k) {
         case 'block': { this.push(); const b = this.stmtList(s.body); this.pop(); return '{\n' + b + '\n}'; }

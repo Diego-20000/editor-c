@@ -556,6 +556,7 @@
       },
       round(x) { return x < 0 ? -Math.round(-x) : Math.round(x); },
       fmod(a, b) { return a % b; },
+      tr(line, vars) { if (io.trace) io.trace(line, vars); },
       yield: async function () { await new Promise((res) => setTimeout(res, 0)); if (io.cancelled && io.cancelled()) throw new ExitSignal(-999); },
       rand, srand(s) { nextRand = makeRand(s); return 0; },
       time() { return BigInt(Math.floor(Date.now() / 1000)); },
