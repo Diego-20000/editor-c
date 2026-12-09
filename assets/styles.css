@@ -562,3 +562,39 @@ dialog > .drow:last-of-type { position: sticky; bottom: 0; z-index: 2; backgroun
 .adet, .adet * { overflow-wrap: anywhere; min-width: 0; }
 dialog.ayuda { overflow-x: hidden; }
 .group > label.chk { white-space: normal; }
+
+/* ---------- Paso a paso ---------- */
+dialog.paso { width: min(1000px, calc(100vw - 32px)); }
+.paso-bar { margin: 0 0 12px; }
+.paso-bar .btn { flex: 0 0 auto; min-width: 96px; }
+.paso-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; }
+@media (max-width: 760px) { .paso-cols { grid-template-columns: minmax(0, 1fr); } }
+.paso-der { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.paso-box { background: var(--panel); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); min-width: 0; overflow: hidden; }
+.paso-box h3 { margin: 0; padding: 8px 12px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.paso-cod { font: 13px/1.5 var(--mono); overflow: auto; max-height: 50dvh; padding: 6px 0; }
+.paso-ln { display: flex; white-space: pre; border-left: 3px solid transparent; padding-right: 12px; }
+.paso-ln i { font-style: normal; color: var(--gut); width: 2.6em; text-align: right; padding-right: 10px; flex: none; }
+.paso-ln.on { background: var(--sel); border-left-color: var(--accent); }
+.paso-mem { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; padding: 12px;  max-height: 30dvh; overflow: auto; }
+.paso-mem.muchas { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+.paso-mem.muchas .paso-caja span { font-size: 18px; }
+.paso-mem.muchas .paso-caja small { font-size: 10px; }
+.paso-caja { border: 2px solid var(--line); border-radius: 12px; text-align: center; padding: 6px 4px 8px; background: var(--panel2); }
+.paso-caja b { display: block; font: 600 13px var(--mono); color: var(--muted); }
+.paso-caja span { display: block; font: 600 26px/1.3 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.paso-caja small { display: block; font: 11px var(--mono); color: var(--muted); min-height: 1.2em; }
+.paso-caja.cambio { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--panel)); animation: pasoPop .4s ease; }
+.paso-caja.cambio span { color: var(--ok); }
+@keyframes pasoPop { 0% { transform: scale(.92); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .paso-caja.cambio { animation: none; } }
+.paso-cuenta { padding: 12px; display: grid; gap: 8px; }
+.paso-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.paso-fi { font: 600 14px var(--mono); padding: 5px 10px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); background: var(--panel2); font-variant-numeric: tabular-nums; }
+.paso-fi.val { box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+.paso-fi.res { box-shadow: 0 0 0 1px var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: var(--ok); }
+.paso-fi.dest { box-shadow: 0 0 0 2px var(--ok); }
+.paso-fl { color: var(--muted); font-size: 18px; }
+.paso-pie { margin: 0; color: var(--muted); font-size: 13px; }
+.paso-vuelta { color: var(--accent); font-weight: 700; }
+.paso-pant { margin: 0; padding: 10px 12px; min-height: 3.2em; max-height: 20dvh; overflow: auto; background: #0f1218; color: #d7f7d7; font: 13px/1.45 var(--mono); white-space: pre-wrap; }

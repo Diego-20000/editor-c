@@ -33,6 +33,7 @@
     <details class="more" id="more"><summary class="btn" aria-label="Más opciones"><svg class="i" aria-hidden="true"><use href="#i-mas-menu"/></svg><span>Más</span></summary>
     <div class="menu">
       <button id="ordenar" class="btn" title="Acomoda la sangría y los espacios del código, sin cambiar lo que hace (Ctrl+Z lo deshace)" aria-label="Ordenar código"><svg class="i" aria-hidden="true"><use href="#i-editar"/></svg><span class="l">Ordenar</span></button>
+      <button id="pasoBtn" class="btn" title="Ver el programa ejecutarse paso a paso: la línea, la memoria y cada cuenta" aria-label="Paso a paso"><svg class="i" aria-hidden="true"><use href="#i-ejecutar"/></svg><span class="l">Paso a paso</span></button>
       <button id="pruebas" class="btn" title="Guardar varias entradas con el programa y ejecutarlas todas juntas" aria-label="Pruebas"><svg class="i" aria-hidden="true"><use href="#i-ejecutar"/></svg><span class="l">Pruebas</span></button>
       <button id="shot" class="btn grp" title="Descargar una imagen PNG con el código y la salida" aria-label="Captura"><svg class="i" aria-hidden="true"><use href="#i-captura"/></svg><span class="l">Captura</span></button>
       <button id="save" class="btn" title="Descargar como archivo .c (Ctrl+S)" aria-label="Guardar .c"><svg class="i" aria-hidden="true"><use href="#i-descargar"/></svg><span class="l">Guardar .c</span></button>
@@ -329,6 +330,26 @@
     </div>
   </div>
   <div class="drow"><button id="cDelAll" class="btn danger" type="button">Borrar todos</button><button class="btn primary" type="button" data-close>Cerrar</button></div>
+</dialog>
+
+<dialog id="dPaso" aria-labelledby="tPaso" class="wide paso">
+  <h2 id="tPaso">Paso a paso</h2>
+  <p class="fine" id="pasoAviso" role="status"></p>
+  <div class="drow paso-bar">
+    <button id="pasoRei" class="btn" type="button">Reiniciar</button>
+    <button id="pasoAtr" class="btn" type="button">Atrás</button>
+    <button id="pasoSig" class="btn primary" type="button">Siguiente</button>
+    <button id="pasoRep" class="btn" type="button">Reproducir</button>
+  </div>
+  <div class="paso-cols">
+    <div class="paso-box"><h3>Programa <span id="pasoNum" class="muted"></span></h3><div id="pasoCod" class="paso-cod"></div></div>
+    <div class="paso-der">
+      <div class="paso-box"><h3>Memoria <span id="pasoMemN" class="muted"></span></h3><div id="pasoMem" class="paso-mem"></div></div>
+      <div class="paso-box"><h3>Este paso <span id="pasoVuelta" class="paso-vuelta"></span></h3><div id="pasoCuenta" class="paso-cuenta" aria-live="polite"></div></div>
+      <div class="paso-box"><h3>Pantalla</h3><pre id="pasoPant" class="paso-pant"></pre></div>
+    </div>
+  </div>
+  <div class="drow"><button class="btn primary" type="button" data-close>Cerrar</button></div>
 </dialog>
 
 <div class="bubble" id="bubble" role="dialog" aria-label="¿Qué es esto?" hidden></div>
