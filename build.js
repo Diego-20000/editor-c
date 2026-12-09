@@ -84,7 +84,9 @@ function kbDatos() {
 }
 const KBD = kbDatos();
 const KB_JS = [['kb-data.js', 'window.KB_DATA=' + json(KBD) + ';\n'], ['config.js', R('config.js')], ['kb.js', R('kb.js')], ['casos.js', R('compartir.js')], ['nombres.js', R('nombres.js')], ['ordenar.js', R('ordenar.js')]];
-const tpl = R('template.html');
+// el nombre «Editor C» de la barra va en trazos (tools/identidad/marca.js), igual en el sitio y en el archivo único
+const MARCA = require('./tools/identidad/marca.js');   // el nombre «Editor C» de la barra (trazos, sin fuente)
+const tpl = R('template.html').replace('<!--@@NOMBRE@@-->', () => '<svg class="nombre" viewBox="' + MARCA.VB_NOMBRE + '" aria-hidden="true" focusable="false">' + MARCA.nombreG() + '</svg>');
 if (/\son[a-z]+\s*=|<script|\sstyle=|javascript:/i.test(tpl)) throw new Error('src/template.html trae un manejador en línea (onclick=…), un <script>, un atributo style o un enlace javascript: — la política de seguridad de contenido (CSP) los bloquea');
 
 /* ---- Política de seguridad de contenido (CSP), por <meta> porque GitHub Pages no deja poner cabeceras ----
@@ -126,7 +128,7 @@ W('manifest.webmanifest', JSON.stringify({
   name: 'Editor C', short_name: 'Editor C', lang: 'es',
   description: 'Editor de C sin anuncios que corre en tu navegador, también sin conexión.',
   start_url: './', scope: './', id: './', display: 'standalone',
-  background_color: '#17181b', theme_color: '#141517',
+  background_color: '#0b0b0c', theme_color: '#141517',
   icons: [
     { src: 'assets/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

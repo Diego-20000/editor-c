@@ -55,12 +55,11 @@ h1, h2, h3, h4, p { margin: 0; }
 /* ---------- barra superior ---------- */
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 56px; padding: 6px max(16px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left)); padding-top: max(6px, env(safe-area-inset-top)); background: var(--bg); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
-.mark { width: 30px; height: 27px; flex: none; fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
-.mark .c { stroke: var(--text); } .mark .a { stroke: var(--accent); }
-.brand h1 { font-size: 18px; line-height: 1.1; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; }
+.brand h1 { display: flex; color: var(--text); line-height: 1; }
+.nombre { display: block; height: 15px; width: auto; flex: none; }   /* «Editor C» en trazos (tools/identidad/marca.js): solo el nombre, sin ícono */
 .brand p { display: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
 @media (min-width: 1500px) { .brand p { display: block; } }
-.brand > div { display: flex; align-items: baseline; gap: 10px; }
+.brand > div { display: flex; align-items: center; gap: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .grp { display: inline-flex; gap: 4px; align-items: center; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: var(--r); border: 0; background: var(--fill); color: var(--text); font: 600 15px var(--ui); letter-spacing: -.005em; cursor: pointer; white-space: nowrap; }
@@ -330,8 +329,7 @@ dialog > .group { margin-top: 12px; }
   .tools { gap: 0; }
   .btn.mini { padding: 0 8px; }
 }
-@media (max-width: 440px) { .brand h1 { font-size: 17px; } }
-@media (max-width: 360px) { .brand h1 { display: none; } }
+@media (max-width: 440px) { .nombre { height: 14px; } }
 @media (prefers-reduced-motion: no-preference) {
   .btn { transition: background .12s; }
   dialog[open] { animation: dlg-in .2s ease-out; }
