@@ -14,7 +14,7 @@ let ok = 0, bad = 0; const check = (c, m) => { if (c) { ok++; console.log('  ok 
   check(/corre aislado/.test(await pg.textContent('#gccSet')) && /no es tan seguro/.test(await pg.textContent('#gccSet')), 'app: Ajustes explica el aislamiento y que no es tan seguro como Ejecutar');
   await pg.evaluate(() => { document.getElementById('gccRealChk').click(); });
   await pg.keyboard.press('Escape');
-  check(await pg.isVisible('#gccBtn'), 'app: al activar el interruptor aparece el botón «gcc real»');
+  check(await pg.waitForSelector('#gccBtn', { state: 'visible', timeout: 5000 }).then(() => true, () => false), 'app: al activar el interruptor aparece el botón «gcc real»'); // espera la respuesta del servidor local
   await pg.fill('#code', '#include <stdio.h>\nint main() {\n    int A;\n    scanf("%d", &A);\n    printf("doble: %d\\n", A * 2);\n}\n');
   await pg.click('#inBtn'); await pg.fill('#inTxt', '21'); await pg.click('#gccBtn');
   await pg.waitForFunction(() => /código de salida/.test(document.getElementById('out').textContent), null, { timeout: 15000 });
