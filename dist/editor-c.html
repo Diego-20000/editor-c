@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-VwFJLmnoguCepu3RJfgUsPmECTR0Lq48cVF46t63IX8=' 'sha256-btWCP2SRl5vV0MebbML+Sd1Om//22id9458YAw8NID4=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-nclhCzu97MMDTbX40NBMgX+UdCr/+c7T7Ll7xa68yDc=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-FOwMc3NNXaslP7m8it+ce9vHQRHXp6z1HY4KFiPJvjk=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-wmbPvQqwH2zUlVcINHzmp/SUDHNg6SyPmZ2JHDcyNqk=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-Ay44+uT8MTVzlx6yk5X19wxUOkWUL44tsylJ5TiVGk4='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-VwFJLmnoguCepu3RJfgUsPmECTR0Lq48cVF46t63IX8=' 'sha256-btWCP2SRl5vV0MebbML+Sd1Om//22id9458YAw8NID4=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-JWQkHVvY6qjR9Qhae60QNlJM8x5XhJQndtSyWUYLSak=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-FRPsKlmpWI2uC6wcDihkR0YxgXu/oXaJxDPqSJ6H9X8=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-wmbPvQqwH2zUlVcINHzmp/SUDHNg6SyPmZ2JHDcyNqk=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-Ay44+uT8MTVzlx6yk5X19wxUOkWUL44tsylJ5TiVGk4='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>Editor C</title>
@@ -5737,6 +5737,7 @@ var EXAMPLES = [
       li.appendChild(del); ul2.appendChild(li);
     });
     $('cVacio').hidden = lista.length > 0; $('cAcc').hidden = !lista.length; $('cDelAll').hidden = !lista.length;
+    $('cVacio').textContent = window.Compartir ? 'No hay casos guardados. Cuando el editor no sepa explicar algo, lo vas a poder mandar desde aquí.' : 'Esta parte del editor no se cargó, por eso no se puede armar el caso. ' + FALTA_MOD;
     pintarVistaCasos();
   }
   let casosTexto = '', casosSelLista = [];
@@ -5763,6 +5764,17 @@ var EXAMPLES = [
     $('cNota').textContent = notas.join(' ');
   }
   $('cNota2').addEventListener('input', () => pintarVistaCasos());
+  // Un bloqueador de anuncios (por ejemplo, los escudos de Brave) puede frenar un archivo del sitio y dejar una parte del editor sin funcionar.
+  // Antes no se notaba (en «Avisar a Diego» la lista quedaba vacía, sin botón para enviar): ahora se avisa qué falta y qué hacer.
+  const FALTA_MOD = 'Suele pasar con un bloqueador de anuncios (por ejemplo, los escudos de Brave): desactívalo para este sitio y recarga la página.';
+  window.addEventListener('load', () => setTimeout(() => {
+    const f = [];
+    if (!window.KB_DATA || !window.KB) f.push('la ayuda');
+    if (!window.Compartir) f.push('«Avisar a Diego»');
+    if (!window.Nombres) f.push('«¿Qué es esto?»');
+    if (!window.Ordenar) f.push('«Ordenar»');
+    if (f.length) toast('Una parte del editor no se cargó (' + f.join(', ') + '). ' + FALTA_MOD, '', null, true);
+  }, 0));
   $('casosBtn').addEventListener('click', () => abrirCasos());
   // (en pantalla ancha la barra de botones es fija: «Más» no se cierra, porque ocultaría toda la barra)
   // «Avisar a Diego»: arma un caso con el programa actual y el último mensaje, lo deja elegido y abre la vista previa (nada se manda solo)
@@ -7220,7 +7232,7 @@ window.KB_DATA={"errores":[{"id":"ARR-001","categoria":"arreglos y textos","nomb
    Vacío = el botón abre el redactor sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: '9b13e0284223' };
+  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: '72ef2b4153d0' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);
