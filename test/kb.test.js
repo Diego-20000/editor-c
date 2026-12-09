@@ -314,7 +314,7 @@ t('explicar: si varias entradas comparten la plantilla y ninguna coincide, no se
 /* ---------- build: el sitio incluye la base ---------- */
 t('build: assets/kb-data.js y los scripts del entrenador', () => {
   const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const orden = ['compiler.js', 'runtime.js', 'examples.js', 'app.js', 'kb-data.js', 'config.js', 'kb.js', 'compartir.js'].map((f) => idx.indexOf('assets/' + f));
+  const orden = ['compiler.js', 'runtime.js', 'examples.js', 'app.js', 'kb-data.js', 'config.js', 'kb.js', 'casos.js'].map((f) => idx.indexOf('assets/' + f));
   ok(orden.every((p, i) => p > 0 && (i === 0 || p > orden[i - 1])), 'orden de scripts: ' + orden);
   ok(/<script defer src="assets\/kb\.js">/.test(idx));
   ok(/^(\/\*[\s\S]*?\*\/\s*)?window\.KB_DATA=\{"errores":/.test(fs.readFileSync(path.join(ROOT, 'assets', 'kb-data.js'), 'utf8')));

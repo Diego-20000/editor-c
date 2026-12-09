@@ -591,6 +591,19 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
     await cx.close();
   }
 
+  // 19) Un bloqueador de anuncios (Brave) frenaba assets/compartir.js por el nombre: «Avisar a Diego» quedaba vacío y sin botón.
+  //     Ahora el archivo se llama casos.js y, si igual falta una parte, el editor lo dice.
+  {
+    const cx = await br.newContext({ viewport: { width: 1366, height: 768 } }); const pg = await cx.newPage();
+    check(!/assets\/compartir/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8')), 'bloqueador: el sitio ya no carga un archivo llamado compartir.js');
+    await pg.route(/casos\.js/, (r) => r.abort());
+    await pg.goto(url); await pg.waitForSelector('#code'); await pg.waitForTimeout(300);
+    check(/no se cargó \(«Avisar a Diego»\)/.test(await pg.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.textContent : ''; })), 'bloqueador: avisa qué parte del editor no se cargó');
+    await pg.click('#avisar'); await pg.waitForSelector('#dCasos[open]');
+    check(/bloqueador de anuncios/.test(await pg.textContent('#cVacio')) && await pg.isVisible('#cVacio'), 'bloqueador: «Avisar a Diego» explica por qué no puede armar el caso');
+    await cx.close();
+  }
+
   await br.close();
   console.log(ok + ' ok, ' + fallas + ' fallas');
   process.exit(fallas ? 1 : 0);

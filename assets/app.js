@@ -1041,6 +1041,7 @@
       li.appendChild(del); ul2.appendChild(li);
     });
     $('cVacio').hidden = lista.length > 0; $('cAcc').hidden = !lista.length; $('cDelAll').hidden = !lista.length;
+    $('cVacio').textContent = window.Compartir ? 'No hay casos guardados. Cuando el editor no sepa explicar algo, lo vas a poder mandar desde aquí.' : 'Esta parte del editor no se cargó, por eso no se puede armar el caso. ' + FALTA_MOD;
     pintarVistaCasos();
   }
   let casosTexto = '', casosSelLista = [];
@@ -1067,6 +1068,17 @@
     $('cNota').textContent = notas.join(' ');
   }
   $('cNota2').addEventListener('input', () => pintarVistaCasos());
+  // Un bloqueador de anuncios (por ejemplo, los escudos de Brave) puede frenar un archivo del sitio y dejar una parte del editor sin funcionar.
+  // Antes no se notaba (en «Avisar a Diego» la lista quedaba vacía, sin botón para enviar): ahora se avisa qué falta y qué hacer.
+  const FALTA_MOD = 'Suele pasar con un bloqueador de anuncios (por ejemplo, los escudos de Brave): desactívalo para este sitio y recarga la página.';
+  window.addEventListener('load', () => setTimeout(() => {
+    const f = [];
+    if (!window.KB_DATA || !window.KB) f.push('la ayuda');
+    if (!window.Compartir) f.push('«Avisar a Diego»');
+    if (!window.Nombres) f.push('«¿Qué es esto?»');
+    if (!window.Ordenar) f.push('«Ordenar»');
+    if (f.length) toast('Una parte del editor no se cargó (' + f.join(', ') + '). ' + FALTA_MOD, '', null, true);
+  }, 0));
   $('casosBtn').addEventListener('click', () => abrirCasos());
   // (en pantalla ancha la barra de botones es fija: «Más» no se cierra, porque ocultaría toda la barra)
   // «Avisar a Diego»: arma un caso con el programa actual y el último mensaje, lo deja elegido y abre la vista previa (nada se manda solo)
