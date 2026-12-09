@@ -9,86 +9,59 @@ const ICONOS = require('./identidad/iconos.js');
 const OUT = path.join(__dirname, '..', 'docs', 'identidad');
 fs.mkdirSync(OUT, { recursive: true });
 const W = (f, s) => { fs.mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true }); fs.writeFileSync(path.join(OUT, f), s); };
-const { U, ARCO, BARRA, BBOX, f } = M;
+const { f, NEGRO, BLANCO } = M;
 
-// colores de la marca (los mismos valores que --accent y --text de src/app.css; la página de identidad los lee de ahí y avisa si no coinciden)
+// colores de la interfaz (los mismos valores que --accent y --text de src/app.css; la página de identidad los lee de ahí y avisa si no coinciden).
+// La marca es en blanco y negro (desde el 09/12/2026): el acento queda solo para la interfaz.
 const COL = {
   claro: { tinta: '#1c1c1e', acento: '#0a7580' },
   oscuro: { tinta: '#f2f2f4', acento: '#3cc4cd' }
 };
-const FONDO_APP = '#17181b';   // grafito del ícono de la app
+const FONDO_APP = NEGRO;   // fondo del ícono de la app
 
-const trazo = (c) => `fill="none" stroke="${c}" stroke-width="${U}" stroke-linecap="round" stroke-linejoin="round"`;
-// símbolo: C + cursor. tinta y acento pueden ser el mismo color (monocromo)
-const simboloG = (tinta, acento) => `<path d="${ARCO}" ${trazo(tinta)}/><path d="${BARRA}" ${trazo(acento)}/>`;
 const SVG = (vb, body, extra) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" ${extra || ''}>${body}</svg>\n`;
 const TIT = (t) => `<title>${t}</title>`;
-const caja = (pad) => `${f(BBOX.x0 - pad)} ${f(BBOX.y0 - pad)} ${f(BBOX.x1 - BBOX.x0 + 2 * pad)} ${f(BBOX.y1 - BBOX.y0 + 2 * pad)}`;
 
-// ---- símbolo ----
-const PAD = 3 * U;   // margen mínimo alrededor del logo = 3 u
-function simbolo(c, titulo) { return SVG(caja(0), TIT(titulo) + simboloG(c.tinta, c.acento), 'role="img"'); }
-W('simbolo.svg', simbolo(COL.claro, 'Editor C'));
-W('simbolo-oscuro.svg', simbolo(COL.oscuro, 'Editor C'));
-W('simbolo-mono.svg', simbolo({ tinta: 'currentColor', acento: 'currentColor' }, 'Editor C'));
-W('simbolo-mono-blanco.svg', simbolo({ tinta: '#ffffff', acento: '#ffffff' }, 'Editor C'));
+// ---- símbolo {C}: cuadrado negro con llaves y C blancas; en fondo oscuro, al revés ----
+W('simbolo.svg', SVG('0 0 64 64', TIT('Editor C') + M.simbolo(NEGRO, BLANCO), 'role="img"'));
+W('simbolo-oscuro.svg', SVG('0 0 64 64', TIT('Editor C') + M.simbolo(BLANCO, NEGRO), 'role="img"'));
+// sin cuadrado: llaves y C solas (para sellos o impresiones de un color)
+W('simbolo-mono.svg', SVG('9.5 10.5 45 43', TIT('Editor C') + M.simboloG('currentColor'), 'role="img"'));
+W('simbolo-mono-blanco.svg', SVG('9.5 10.5 45 43', TIT('Editor C') + M.simboloG(BLANCO), 'role="img"'));
 
-// ---- nombre horizontal: «Editor» + C con cursor (la C del nombre es el símbolo) ----
-const pal = M.palabra('Editor', 0, 'X');
-const xC = pal.fin + 14 - BBOX.x0;    // separación de palabra = 2 u, medida entre la «r» y el borde exterior de la C
-const horizW = xC + BBOX.x1, horizVB = `0 ${BBOX.y0} ${f(horizW)} ${f(BBOX.y1 - BBOX.y0)}`;
-function horizontal(c, titulo) {
-  const p = M.palabra('Editor', 0, c.tinta);
-  return SVG(horizVB, TIT(titulo) + `<g ${trazo(c.tinta)}>${p.svg}</g><g transform="translate(${f(xC)} 0)">${simboloG(c.tinta, c.acento)}</g>`, 'role="img"');
-}
-W('nombre-horizontal.svg', horizontal(COL.claro, 'Editor C'));
-W('nombre-horizontal-oscuro.svg', horizontal(COL.oscuro, 'Editor C'));
-W('nombre-horizontal-mono.svg', horizontal({ tinta: 'currentColor', acento: 'currentColor' }, 'Editor C'));
+// ---- nombre: «Editor C» parejo, sin ícono al lado (es el que va en la barra del editor) ----
+const horizW = M.NOMBRE_CAJA[2] - M.NOMBRE_CAJA[0];
+W('nombre-horizontal.svg', SVG(M.VB_NOMBRE, TIT('Editor C') + M.nombreG(NEGRO), 'role="img"'));
+W('nombre-horizontal-oscuro.svg', SVG(M.VB_NOMBRE, TIT('Editor C') + M.nombreG(BLANCO), 'role="img"'));
+W('nombre-horizontal-mono.svg', SVG(M.VB_NOMBRE, TIT('Editor C') + M.nombreG('currentColor'), 'role="img"'));
 
-// ---- nombre apilado: símbolo grande arriba, «Editor C» en letras debajo ----
+// ---- nombre apilado: el símbolo arriba y el nombre debajo (para portadas, la pantalla «Acerca de», impresos) ----
 {
-  const txt = (c) => { const a = M.palabra('Editor', 0, c.tinta); const ca = M.palabra('C', 0, c.tinta); return { a, ca }; };
-  const esc = 0.78;    // escala del texto respecto del símbolo (texto = 0,78; símbolo = 1,9)
-  const S = 1.9;
-  function apilado(c, titulo) {
-    const t = txt(c); const anchoTxt = (t.a.fin + 14 + 40.3) * esc;
-    const sw = (BBOX.x1 - BBOX.x0) * S, sh = (BBOX.y1 - BBOX.y0) * S;
-    const W2 = Math.max(anchoTxt, sw) + 2 * 0, gapV = 16;
-    const th = 46 * esc + U * esc;           // alto de las letras con trazo
-    const H2 = sh + gapV + th;
-    const sx = (W2 - sw) / 2 - BBOX.x0 * S, sy = -BBOX.y0 * S;
-    const tx0 = (W2 - anchoTxt) / 2, ty = sh + gapV - (BBOX.y0 + 0) * esc + 0;   // las letras tienen su borde superior en y = 5,5 (9 − 3,5)
-    const ca = M.palabra('C', 0, c.tinta);
-    return SVG(`0 0 ${f(W2)} ${f(H2)}`, TIT(titulo) +
-      `<g transform="translate(${f(sx)} ${f(sy)}) scale(${S})">${simboloG(c.tinta, c.acento)}</g>` +
-      `<g transform="translate(${f(tx0)} ${f(sh + gapV - 5.5 * esc)}) scale(${esc})"><g ${trazo(c.tinta)}>${t.a.svg}<g transform="translate(${f(t.a.fin + 14)} 0)">${ca.svg}</g></g></g>`, 'role="img"');
-  }
-  W('nombre-apilado.svg', apilado(COL.claro, 'Editor C'));
-  W('nombre-apilado-oscuro.svg', apilado(COL.oscuro, 'Editor C'));
-  W('nombre-apilado-mono.svg', apilado({ tinta: 'currentColor', acento: 'currentColor' }, 'Editor C'));
+  const anchoN = 3638.3, altoN = 768, escN = 150 / anchoN;   // el nombre ocupa 150 de ancho
+  const lado = 96, gap = 18, W2 = 150, H2 = lado + gap + altoN * escN;
+  const apilado = (fondo, tinta, letras) => SVG(`0 0 ${W2} ${f(H2)}`, TIT('Editor C') +
+    `<g transform="translate(${f((W2 - lado) / 2)} 0) scale(${f(lado / 64)})">${M.simbolo(fondo, tinta)}</g>` +
+    `<g transform="translate(${f(-M.NOMBRE_CAJA[0] * escN)} ${f(lado + gap - M.NOMBRE_CAJA[1] * escN)}) scale(${f(escN)})">${M.nombreG(letras)}</g>`, 'role="img"');
+  W('nombre-apilado.svg', apilado(NEGRO, BLANCO, NEGRO));
+  W('nombre-apilado-oscuro.svg', apilado(BLANCO, NEGRO, BLANCO));
+  W('nombre-apilado-mono.svg', apilado('currentColor', BLANCO, 'currentColor'));
 }
 
-// ---- ícono de la app: cuadrado redondeado de grafito con el símbolo al 54 % del ancho ----
+// ---- ícono de la app: cuadrado negro de puntas redondeadas con el símbolo ----
 {
-  const S = 5.4, cx = (BBOX.x0 + BBOX.x1) / 2, cy = (BBOX.y0 + BBOX.y1) / 2;
-  const sim = (extra) => `<g transform="translate(${f(256 - cx * S)} ${f(256 - cy * S)}) scale(${S})">${simboloG(COL.oscuro.tinta, COL.oscuro.acento)}</g>`;
-  // «any»: esquinas de radio 22,5 % (como las de iOS, sin copiar la curva exacta) y un margen transparente de 0
-  W('app-icono.svg', SVG('0 0 512 512', TIT('Editor C') + `<rect width="512" height="512" rx="115" fill="${FONDO_APP}"/>` + sim(), 'role="img"'));
-  // «maskable»: sin esquinas, el fondo llega al borde; el símbolo cabe en el círculo seguro (radio 40 % = 204,8 px)
-  W('app-icono-maskable.svg', SVG('0 0 512 512', TIT('Editor C') + `<rect width="512" height="512" fill="${FONDO_APP}"/>` + sim(), 'role="img"'));
-  // pantalla de inicio (claro y oscuro): solo el símbolo centrado
-  const spl = (bg, c) => SVG('0 0 390 844', `<rect width="390" height="844" fill="${bg}"/><g transform="translate(${f(195 - cx * 2.2)} ${f(380 - cy * 2.2)}) scale(2.2)">${simboloG(c.tinta, c.acento)}</g>`);
-  W('pantalla-inicio.svg', spl('#f2f2f4', COL.claro));
-  W('pantalla-inicio-oscura.svg', spl('#141517', COL.oscuro));
+  // «any»: esquinas de radio 22,5 % (como las de iOS, sin copiar la curva exacta)
+  W('app-icono.svg', SVG('0 0 512 512', TIT('Editor C') + `<g transform="scale(8)">${M.simbolo(FONDO_APP, BLANCO, 14.4)}</g>`, 'role="img"'));
+  // «maskable»: sin esquinas, el fondo llega al borde; el símbolo se achica (75 %) para caber en el círculo seguro (radio 40 % = 204,8 px)
+  W('app-icono-maskable.svg', SVG('0 0 512 512', TIT('Editor C') + `<rect width="512" height="512" fill="${FONDO_APP}"/><g transform="translate(64 64) scale(6)">${M.simboloG(BLANCO)}</g>`, 'role="img"'));
+  // pantalla de inicio (claro y oscuro): el símbolo centrado
+  const spl = (bg, fondo, tinta) => SVG('0 0 390 844', `<rect width="390" height="844" fill="${bg}"/><g transform="translate(147 332) scale(1.5)">${M.simbolo(fondo, tinta)}</g>`);
+  W('pantalla-inicio.svg', spl('#f2f2f4', NEGRO, BLANCO));
+  W('pantalla-inicio-oscura.svg', spl('#141517', BLANCO, NEGRO));
 }
 
-// ---- favicon: símbolo sin margen, trazo más grueso para que se vea a 16 px; se adapta a pestañas claras y oscuras ----
-{
-  // en 16 px el trazo de 7/64 queda en 1,5 px: se engrosa a 9 y se acorta la boca
-  const g = (c, a) => `<path d="${ARCO}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round"/><path d="${BARRA}" fill="none" stroke="${a}" stroke-width="9" stroke-linecap="round"/>`;
-  W('favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><style>.c{stroke:${COL.claro.tinta}}.a{stroke:${COL.claro.acento}}@media (prefers-color-scheme:dark){.c{stroke:${COL.oscuro.tinta}}.a{stroke:${COL.oscuro.acento}}}</style><g transform="translate(0.25 0)"><path class="c" d="${ARCO}" fill="none" stroke-width="9" stroke-linecap="round"/><path class="a" d="${BARRA}" fill="none" stroke-width="9" stroke-linecap="round"/></g></svg>\n`);
-  void g;
-}
+// ---- favicon: el símbolo; en pestañas oscuras se invierte (cuadrado blanco, llaves y C negras) ----
+W('favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><style>@media (prefers-color-scheme:dark){.f{fill:${BLANCO}}.t [stroke]{stroke:${NEGRO}}.t path:not([stroke]){fill:${NEGRO}}}</style>` +
+  `<rect class="f" width="64" height="64" rx="${M.RADIO}" fill="${NEGRO}"/><g class="t">${M.simboloG(BLANCO)}</g></svg>\n`);
 
 // ---- íconos de la interfaz ----
 const sprite = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">' +
@@ -98,15 +71,16 @@ W('iconos.svg', sprite);
 // ---- ideas probadas (hoja de exploración) ----
 {
   const t = (c, w) => `fill="none" stroke="${c}" stroke-width="${w || 7}" stroke-linecap="round" stroke-linejoin="round"`;
-  const I = COL.claro.tinta, A = COL.claro.acento;
+  const N = NEGRO, A = '#0a7580';
   const ideas = [
-    ['A · C con cursor', 'ELEGIDA', simboloG(I, A)],
-    ['B · C de diagrama N-S', 'descartada', `<path d="M47 12.5H11.5v39H47" ${t(I)}/><rect x="23" y="25" width="17" height="14" rx="2" fill="none" stroke="${A}" stroke-width="5"/>`],
-    ['C · placas de capacitor', 'descartada', `<path d="M4 32h13M47 32h13" ${t(I, 5)}/><path d="M27 12.5C19 19 19 45 27 51.5" ${t(I)}/><path d="M41 12.5v39" ${t(A)}/>`],
-    ['D · C con guion bajo', 'descartada', `<path d="${ARCO}" ${t(I)}/><path d="M36 54h19" ${t(A)}/>`]
+    ['{C} · llaves', 'ELEGIDA', M.simbolo(N, BLANCO)],
+    ['C con cursor', 'la anterior', `<path d="M42.79 18.21A19.5 19.5 0 1 0 42.79 45.79" ${t(N)}/><path d="M54 18.21V45.79" ${t(A)}/>`],
+    ['C de lazo N-S', 'descartada', `<path d="M14 13h36v9H23v20h27v9H14z" fill="${N}"/><rect x="29" y="27.2" width="18.5" height="9.6" rx="2" fill="none" stroke="${A}" stroke-width="3"/>`],
+    ['C con «ejecutar»', 'descartada', `<path d="M38.75 21.75A14.5 14.5 0 1 0 38.75 42.25" ${t(N, 8.5)}/><path d="M45.5 26.5V37.5L55 32Z" fill="${A}" stroke="${A}" stroke-width="2.6" stroke-linejoin="round"/>`],
+    ['C;', 'descartada', `<path d="M35 20A13 13 0 1 0 35 44" ${t(N, 8)}/><circle cx="45.5" cy="25.5" r="4.4" fill="${A}"/><circle cx="45.5" cy="38.5" r="4.4" fill="${A}"/>`]
   ];
-  const body = ideas.map(([n, e, g], i) => `<g transform="translate(${i * 200 + 20} 20)"><rect width="160" height="160" rx="26" fill="#fff" stroke="#d0d0d6"/><g transform="translate(16 16) scale(1.88)">${g}</g><text x="0" y="190" font-family="system-ui,sans-serif" font-size="14" font-weight="600" fill="#1c1c1e">${n}</text><text x="0" y="210" font-family="system-ui,sans-serif" font-size="13" fill="${e === 'ELEGIDA' ? '#0a7580' : '#66666d'}">${e}</text></g>`).join('');
-  W('exploracion.svg', SVG('0 0 820 240', `<rect width="820" height="240" fill="#f2f2f4"/>` + body, 'font-family="system-ui,sans-serif"'));
+  const body = ideas.map(([n, e, g], i) => `<g transform="translate(${i * 200 + 20} 20)"><rect width="160" height="160" rx="26" fill="#fff" stroke="#d0d0d6"/><g transform="translate(20 20) scale(1.875)">${g}</g><text x="0" y="190" font-family="system-ui,sans-serif" font-size="14" font-weight="600" fill="#1c1c1e">${n}</text><text x="0" y="210" font-family="system-ui,sans-serif" font-size="13" fill="${e === 'ELEGIDA' ? '#0b0b0c' : '#66666d'}" font-weight="${e === 'ELEGIDA' ? 700 : 400}">${e}</text></g>`).join('');
+  W('exploracion.svg', SVG('0 0 1020 240', `<rect width="1020" height="240" fill="#f2f2f4"/>` + body, 'font-family="system-ui,sans-serif"'));
 }
 
 // ---- la página ----

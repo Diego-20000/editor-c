@@ -574,9 +574,10 @@ async function identidadSuite(browser, target) {
     ok(faltan.length === 0, 'sprite: todos los íconos que usa la página existen' + (faltan.length ? ' -> faltan ' + faltan.join(', ') : ''));
     const n = await page.evaluate(() => document.querySelectorAll('symbol').length);
     ok(n >= 25, 'sprite: ' + n + ' íconos propios en la página');
-    const mark = await page.evaluate(() => Array.from(document.querySelectorAll('.mark path')).map((p) => p.getAttribute('d')));
-    const sim = fs.readFileSync(path.join(ROOT, 'docs', 'identidad', 'simbolo.svg'), 'utf8');
-    ok(mark.length === 2 && mark.every((d) => sim.includes(d)), 'marca: el logo de la barra es el mismo trazo que docs/identidad/simbolo.svg');
+    const nom = await page.evaluate(() => Array.from(document.querySelectorAll('.brand .nombre path')).map((p) => p.getAttribute('d')));
+    const hor = fs.readFileSync(path.join(ROOT, 'docs', 'identidad', 'nombre-horizontal.svg'), 'utf8');
+    ok(nom.length === 1 && hor.includes(nom[0]), 'marca: la barra lleva solo el nombre, con el mismo trazo que docs/identidad/nombre-horizontal.svg');
+    ok(await page.evaluate(() => !document.querySelector('.brand .mark') && document.querySelector('.brand h1').getAttribute('aria-label') === 'Editor C'), 'marca: sin ícono al lado del nombre y el título se lee «Editor C»');
     await ctx.close();
   }
 }
@@ -760,7 +761,7 @@ async function pwaSuite(browser, mobile) {
   ok(['index.html', 'manifest.webmanifest', 'assets/app.js', 'assets/compiler.js', 'assets/runtime.js', 'assets/styles.css', 'assets/examples.js', 'assets/icon-192.png', 'assets/icon-512.png'].every((f) => cached.includes(f)), 'se precachea todo lo necesario (' + cached.length + ' archivos)');
   // manifest e íconos
   const mf = JSON.parse(await page.evaluate(() => fetch(document.querySelector('link[rel=manifest]').href).then((r) => r.text())));
-  ok(mf.name === 'Editor C' && mf.display === 'standalone' && mf.start_url && mf.theme_color === '#141517' && mf.background_color === '#17181b', 'manifest: nombre, display y colores (grafito del tema oscuro y del ícono)');
+  ok(mf.name === 'Editor C' && mf.display === 'standalone' && mf.start_url && mf.theme_color === '#141517' && mf.background_color === '#0b0b0c', 'manifest: nombre, display y colores (grafito del tema oscuro y negro del ícono)');
   const sizes = {};
   for (const ic of mf.icons) {
     const buf = fs.readFileSync(path.join(tmp, ic.src));

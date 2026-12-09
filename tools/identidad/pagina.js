@@ -22,14 +22,14 @@ module.exports = function ({ OUT, COL, ICONOS, sprite, M, FONDO_APP }) {
   const tabla = (T, t) => `<div class="tbl"><h4>${t}</h4><table><thead><tr><th></th><th>Uso</th><th>Valor</th><th>Contraste sobre la superficie</th></tr></thead><tbody>${sup(T)}${filas(T)}<tr><td><i class="sw" style="background:${T.accent}"></i></td><td>Texto del botón primario<br><code>--accent-ink</code> sobre <code>--accent</code></td><td><code>${T['accent-ink']}</code></td><td class="okc">${fmt(cr(T['accent-ink'], T.accent))} : 1</td></tr></tbody></table></div>`;
 
   const iconos = ICONOS.map(([id, n, uso]) => `<figure><svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg><figcaption><b>${n}</b><span>${uso}</span></figcaption></figure>`).join('');
-  const CX = (M.BBOX.x0 + M.BBOX.x1) / 2;
   // construcción: símbolo sobre grilla de 8 con las cotas
   const grilla = (() => {
     let g = '';
     for (let x = 0; x <= 64; x += 8) g += `<path d="M${x} 0V64" stroke="#8a8a91" stroke-width=".25" opacity=".6"/>`;
     for (let y = 0; y <= 64; y += 8) g += `<path d="M0 ${y}H64" stroke="#8a8a91" stroke-width=".25" opacity=".6"/>`;
-    const cota = `<circle cx="${M.CX}" cy="${M.CY}" r="${M.R + M.U / 2}" fill="none" stroke="${COL.claro.acento}" stroke-width=".4" stroke-dasharray="1.2 1"/><circle cx="${M.CX}" cy="${M.CY}" r="${M.R - M.U / 2}" fill="none" stroke="${COL.claro.acento}" stroke-width=".4" stroke-dasharray="1.2 1"/><circle cx="${M.CX}" cy="${M.CY}" r="1" fill="${COL.claro.acento}"/><path d="M${M.CX} ${M.CY}L${M.CX + 13.79} ${M.CY - 13.79}M${M.CX} ${M.CY}L${M.CX + 13.79} ${M.CY + 13.79}" stroke="${COL.claro.acento}" stroke-width=".4"/><path d="M4 18.21H60M4 45.79H60" stroke="${COL.claro.acento}" stroke-width=".3" stroke-dasharray="1 1"/>`;
-    return `<svg viewBox="0 0 64 64" class="constr" role="img" aria-label="Construcción del símbolo sobre una grilla de 8 unidades"><rect width="64" height="64" fill="#fff"/>${g}<g opacity=".92">${rd('simbolo.svg').replace(/<svg[^>]*>/, '').replace('</svg>', '').replace(/<title>.*?<\/title>/, '')}</g>${cota}</svg>`;
+    const R = '#c2261b', l = (d) => `<path d="${d}" stroke="${R}" stroke-width=".35" stroke-dasharray="1 .8" fill="none"/>`;
+    const cota = l('M4 13H60M4 51H60') + l('M12 4V60M52 4V60') + l('M20.2 20.8H43.8M20.2 43.2H43.8') + `<circle cx="32" cy="32" r=".9" fill="${R}"/>`;
+    return `<svg viewBox="0 0 64 64" class="constr" role="img" aria-label="Construcción del símbolo sobre una grilla de 8 unidades"><rect width="64" height="64" fill="#fff"/>${g}<g opacity=".9">${M.simbolo('#0b0b0c', '#ffffff')}</g>${cota}</svg>`;
   })();
   const seguro = `<svg viewBox="0 0 512 512" class="app" role="img" aria-label="Ícono maskable con la zona segura"><image href="data:image/svg+xml;base64,${Buffer.from(rd('app-icono-maskable.svg')).toString('base64')}" width="512" height="512"/><circle cx="256" cy="256" r="204.8" fill="none" stroke="${COL.oscuro.acento}" stroke-width="3" stroke-dasharray="10 8"/></svg>`;
   const img = (f) => 'data:image/svg+xml;base64,' + Buffer.from(fs.readFileSync(path.join(OUT, f))).toString('base64');
@@ -72,27 +72,28 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel)
 </style></head><body>
 ${sprite}
 <main>
-<div class="hero">${inline('simbolo.svg', '', 'style="height:88px"')}<div><h1>Identidad de Editor C</h1><p class="mut">Logo, color, tipografía y íconos del editor. Todo se dibujó a mano en SVG, sin bibliotecas ni fuentes descargadas; esta página funciona sin conexión.</p></div></div>
+<div class="hero">${inline('simbolo.svg', '', 'style="height:88px;width:88px"')}<div><h1>Identidad de Editor C</h1><p class="mut">Logo, color, tipografía y íconos del editor. Todo se dibujó a mano en SVG, sin bibliotecas ni fuentes descargadas; esta página funciona sin conexión.</p></div></div>
 
 <h2>La idea</h2>
-<p><b>Una C y el cursor de texto.</b> El símbolo es la letra C del nombre con la barra del cursor al lado: lo que el alumno <i>tipea</i>, que es el método del editor (nada se escribe solo). Tiene una segunda lectura, sutil, para la electrónica: la C curva y la barra recta son las dos placas del capacitor en un esquema (C también es la sigla de la capacidad), con el espacio libre entre ellas.</p>
-<p>Se probaron cuatro ideas (hoja de abajo). Se descartaron la C hecha con las barras de un diagrama Nassi-Shneiderman (solo la entiende quien ya conoce el método y no escala bien a 16 px), el capacitor solo (pierde la C y parece un esquema de circuito) y la C con guion bajo (lo mismo que un cursor, pero más débil y sin vínculo con la materia).</p>
-<img src="${img('exploracion.svg')}" alt="Cuatro ideas de logo: C con cursor (elegida), C de diagrama N-S, placas de capacitor y C con guion bajo" style="width:100%;max-width:820px;border-radius:14px">
+<p><b>Solo letras, en blanco y negro.</b> El nombre «Editor C» va escrito parejo, sin destacar la C y sin ícono al lado: en la barra del editor alcanza con el nombre. Para los lugares donde no entra el nombre (la pestaña, la app instalada, la barra de tareas) está el símbolo <b>{C}</b>: la C entre llaves, como un bloque de código. Dice «programas en C» sin palabras y se lee a 16 px.</p>
+<p>Se eligió el 09/12/2026. Antes el logo era una C con el cursor de texto, en turquesa. Las ideas probadas están en la hoja de abajo; además se descartaron «EC», «editor.c» y la C dentro de un bloque. Sirve para una familia: {C++}, {Py}, {JS}, con 1 o 2 letras entre las llaves.</p>
+<img src="${img('exploracion.svg')}" alt="Ideas de logo probadas: {C} (elegida), C con cursor (la anterior), C de lazo N-S, C con el triángulo de ejecutar y C con punto y coma" style="width:100%;max-width:1020px;border-radius:14px">
 
 <h2>Construcción</h2>
 <div class="row"><div>${grilla}</div><div style="flex:1 1 280px">
-<p>Grilla de 64 × 64 con una unidad base <b>u = 7</b> (el ancho del trazo). Todo sale de ahí:</p>
-<ul><li>La <b>C</b> es un arco de centro (29, 32) y radio de eje 19,5; el radio exterior es 23 (≈ 3,3 u). Se corta a ±45° con extremos redondos.</li>
-<li>El <b>cursor</b> es una barra del mismo trazo a x = 54, tan alta como la distancia entre los extremos de la C (18,2 → 45,8): los extremos redondos quedan alineados y la barra cierra la boca sin tocarla (hueco de ≈ 0,5 u).</li>
-<li>El <b>nombre</b> usa la misma pluma (trazo 7, extremos redondos): alto de mayúscula 46 (= el diámetro de la C), altura de x 32. La «C» del nombre es el propio símbolo.</li></ul>
-<p class="mut">La geometría vive en <code>tools/identidad/marca.js</code>; <code>node tools/generar-identidad.js</code> regenera todos los SVG.</p></div></div>
+<p>Grilla de 64 × 64:</p>
+<ul><li>Las <b>llaves</b> son rectas, de trazo 5 con puntas cuadradas: van de y 13 a y 51 (líneas rojas de arriba y abajo), con el pico hacia afuera en y 32 y el borde exterior en x 12 y x 52.</li>
+<li>La <b>C</b> es la de Inter Bold, centrada en (32, 32) y de 22,4 de alto. Entre cada llave y la C quedan ≈ 3 de aire: a 16 px no se pegan.</li>
+<li>El <b>cuadrado</b> tiene puntas de radio 14 (22 %). En el ícono «maskable» llega al borde y el contenido se achica al 75 %.</li>
+<li>El <b>nombre</b> es «Editor C» en Inter Medium, convertido en trazos: no depende de ninguna fuente.</li></ul>
+<p class="mut">Los trazos viven en <code>tools/identidad/marca.js</code>; <code>node tools/generar-identidad.js</code> regenera todos los SVG. Inter: SIL Open Font License 1.1.</p></div></div>
 
 <h2>Variantes</h2>
 <div class="grid">
-<div class="cell cl">${inline('simbolo.svg', '', 'style="height:72px"')}<small>Símbolo, a color</small></div>
+<div class="cell cl">${inline('simbolo.svg', '', 'style="height:72px"')}<small>Símbolo</small></div>
 <div class="cell os">${inline('simbolo-oscuro.svg', '', 'style="height:72px"')}<small>Símbolo, para fondo oscuro</small></div>
-<div class="cell mo">${inline('simbolo-mono.svg', '', 'style="height:72px"')}<small>Monocromo (usa el color del texto)</small></div>
-<div class="cell ac">${inline('simbolo-mono-blanco.svg', '', 'style="height:72px"')}<small>Monocromo blanco sobre el color de acento</small></div>
+<div class="cell mo">${inline('simbolo-mono.svg', '', 'style="height:72px"')}<small>Sin cuadrado (usa el color del texto)</small></div>
+<div class="cell os">${inline('simbolo-mono-blanco.svg', '', 'style="height:72px"')}<small>Sin cuadrado, blanco</small></div>
 </div>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:12px">
 <div class="cell cl">${inline('nombre-horizontal.svg', '', 'style="width:100%;max-width:300px"')}<small>Nombre horizontal</small></div>
@@ -109,13 +110,13 @@ ${sprite}
 <div><img class="app" src="${img('app-icono.svg')}" alt="Ícono de la app"><p class="mut">Ícono «any» (192 y 512 px)</p></div>
 <div>${seguro}<p class="mut">«Maskable»: el símbolo queda dentro del círculo seguro (radio 40 %)</p></div>
 <div><img src="${png('apple-touch-icon.png')}" width="90" height="90" alt="apple-touch-icon" style="border-radius:20px;display:block"><p class="mut">apple-touch-icon 180 px</p></div>
-<div style="background:#fff;padding:16px;border-radius:14px;box-shadow:0 0 0 1px var(--line)"><img src="${png('favicon-16.png')}" width="16" height="16" alt=""> <img src="${png('favicon-32.png')}" width="32" height="32" alt=""> <img src="${png('favicon-48.png')}" width="48" height="48" alt=""><p style="color:#66666d;font-size:13px;margin:6px 0 0">favicon 16, 32 y 48 px (el SVG cambia de color en pestañas oscuras)</p></div>
+<div style="background:#fff;padding:16px;border-radius:14px;box-shadow:0 0 0 1px var(--line)"><img src="${png('favicon-16.png')}" width="16" height="16" alt=""> <img src="${png('favicon-32.png')}" width="32" height="32" alt=""> <img src="${png('favicon-48.png')}" width="48" height="48" alt=""><p style="color:#66666d;font-size:13px;margin:6px 0 0">favicon 16, 32 y 48 px (el SVG se invierte en pestañas oscuras)</p></div>
 <div><img src="${png('splash-claro.png')}" height="170" alt="Pantalla de inicio" style="border-radius:12px;box-shadow:0 0 0 1px var(--line)"> <img src="${png('splash-oscuro.png')}" height="170" alt="Pantalla de inicio oscura" style="border-radius:12px;box-shadow:0 0 0 1px var(--line)"><p class="mut">Pantalla de inicio de iPhone (claro y oscuro). En Android la arma el sistema con el ícono y <code>background_color</code>.</p></div>
 </div>
-<p>El fondo del ícono es el grafito <code>${FONDO_APP}</code>, la C va en <code>${COL.oscuro.tinta}</code> y el cursor en <code>${COL.oscuro.acento}</code>. El manifest declara <code>background_color: ${FONDO_APP}</code> (igual al ícono, para que no haya salto al abrir) y <code>theme_color: #141517</code>; en la página hay dos <code>&lt;meta name="theme-color"&gt;</code>, una para cada modo.</p>
+<p>El fondo del ícono es negro <code>${FONDO_APP}</code> y las llaves y la C van en blanco. El manifest declara <code>background_color: ${FONDO_APP}</code> (igual al ícono, para que no haya salto al abrir) y <code>theme_color: #141517</code>; en la página hay dos <code>&lt;meta name="theme-color"&gt;</code>, una para cada modo.</p>
 
 <h2>Color</h2>
-<p>Neutros grises y un solo color de acento, el del cursor del logo: un verde azulado (turquesa petróleo) que no se parece a ningún estado. Rojo, ámbar y verde se reservan para error, aviso y correcto, y nunca van solos: siempre llevan un ícono de forma distinta (círculo con cruz, triángulo, círculo con tilde) y un texto.</p>
+<p>La marca es en blanco y negro. La interfaz usa neutros grises y un solo color de acento: un verde azulado (turquesa petróleo) que no se parece a ningún estado. Rojo, ámbar y verde se reservan para error, aviso y correcto, y nunca van solos: siempre llevan un ícono de forma distinta (círculo con cruz, triángulo, círculo con tilde) y un texto.</p>
 <div class="tbls">${tabla(L, 'Claro')}${tabla(D, 'Oscuro')}</div>
 <p class="mut">Contrastes calculados con la fórmula de WCAG 2.1. Mínimo 4,5 : 1 para texto y 3 : 1 para bordes de campos; <code>node tools/ui-smoke.js</code> los vuelve a verificar en los tres temas.</p>
 
@@ -123,7 +124,7 @@ ${sprite}
 <div class="type"><div class="ui-s">Escribí, ejecutá, probá</div><p class="mut" style="margin-top:6px">Interfaz: <code>${L.ui.replace(/"/g, '&quot;')}</code></p>
 <pre>#include &lt;stdio.h&gt;
 int main() { printf("Hola\\n"); return 0; }</pre><p class="mut" style="margin-top:6px">Código y consola: <code>${L.mono.replace(/"/g, '&quot;')}</code></p></div>
-<p>Solo fuentes del sistema (San Francisco en iPhone y Mac, Segoe UI en Windows, Roboto en Android): no se descarga nada. Escala: 13 (notas y rótulos de grupo), 15–16 (cuerpo y controles), 18 (título de barra), 26–28 (título de hoja). Pesos 400, 500, 600 y 700. El nombre «Editor C» del logo no es una fuente: son trazos propios.</p>
+<p>Solo fuentes del sistema (San Francisco en iPhone y Mac, Segoe UI en Windows, Roboto en Android): no se descarga nada. Escala: 13 (notas y rótulos de grupo), 15–16 (cuerpo y controles), 18 (título de barra), 26–28 (título de hoja). Pesos 400, 500, 600 y 700. El nombre «Editor C» del logo no se escribe con una fuente: son trazos sacados de Inter Medium.</p>
 
 <h2>Íconos de la interfaz</h2>
 <p>Grilla de 24 px, zona viva de 18 px, trazo de 1,75 px, extremos y uniones redondos, esquinas de radio 2,5. Rellenos solo en ejecutar, detener y el primer escalón de «pista». Sprite en <code>iconos.svg</code>.</p>
@@ -139,20 +140,18 @@ int main() { printf("Hola\\n"); return 0; }</pre><p class="mut" style="margin-to
 
 <h2>Guía de uso</h2>
 <h3>Margen mínimo</h3>
-<p>Alrededor del logo queda libre, como mínimo, <b>3 u</b> (el triple del ancho del trazo; en el símbolo de 46 px de alto son 21 px). Nada de texto, bordes ni imágenes dentro de ese margen.</p>
-<div class="clear">${inline('simbolo.svg', '')}</div>
+<p>Alrededor del símbolo queda libre, como mínimo, un cuarto de su lado (en el de 64 px son 16 px). Alrededor del nombre, el alto de su «E».</p>
+<div class="clear">${inline('simbolo.svg', '', 'style="height:64px;width:64px"')}</div>
 <h3>Tamaños mínimos</h3>
-<ul><li>Símbolo: <b>16 px</b> de alto en pantalla (usar <code>favicon.svg</code>, con el trazo más grueso, por debajo de 24 px) y <b>6 mm</b> impreso.</li>
-<li>Nombre horizontal: <b>72 px</b> de ancho en pantalla y <b>20 mm</b> impreso. Por debajo de eso, usar solo el símbolo.</li>
-<li>Nombre apilado: <b>64 px</b> de ancho.</li></ul>
+<ul><li>Símbolo: <b>16 px</b> en pantalla y <b>6 mm</b> impreso.</li>
+<li>Nombre: <b>64 px</b> de ancho en pantalla y <b>18 mm</b> impreso. Por debajo de eso, usar el símbolo.</li></ul>
 <h3>Qué no hacer</h3>
 <div class="dont">
-<figure><div class="cell cl x">${inline('simbolo.svg', '', 'style="height:64px;transform:scaleX(1.5)"')}<small></small></div><figcaption>No estirar ni deformar.</figcaption></figure>
-<figure><div class="cell cl x"><svg viewBox="${M.BBOX.x0} ${M.BBOX.y0} ${M.BBOX.x1 - M.BBOX.x0} ${M.BBOX.y1 - M.BBOX.y0}" style="height:64px" fill="none" stroke-width="7" stroke-linecap="round"><path d="${M.ARCO}" stroke="#c2261b"/><path d="${M.BARRA}" stroke="#2c7339"/></svg></div><figcaption>No cambiar los colores (el cursor es el acento; la C, la tinta).</figcaption></figure>
-<figure><div class="cell ac x">${inline('simbolo.svg', '', 'style="height:64px"')}</div><figcaption>No poner el logo a color sobre el acento: usar el monocromo blanco.</figcaption></figure>
-<figure><div class="cell cl x"><svg viewBox="${M.BBOX.x0} ${M.BBOX.y0} ${M.BBOX.x1 - M.BBOX.x0} ${M.BBOX.y1 - M.BBOX.y0}" style="height:64px" fill="none" stroke-width="7" stroke-linecap="round"><path d="${M.ARCO}" stroke="#1c1c1e"/><path d="M54 ${M.f(M.CY - 8)}V${M.f(M.CY + 8)}" stroke="#0a7580"/></svg></div><figcaption>No cambiar las proporciones (largo del cursor, boca de la C).</figcaption></figure>
-<figure><div class="cell cl x"><span style="font:700 40px var(--ui);color:#1c1c1e">Editor C</span></div><figcaption>No reemplazar el nombre por una fuente: usar los SVG.</figcaption></figure>
-<figure><div class="cell cl x" style="background:linear-gradient(135deg,#7c5cff,#2fb7ff)">${inline('simbolo-mono-blanco.svg', '', 'style="height:64px"')}</div><figcaption>Sin degradados, sombras, brillos ni efectos; ni sobre fondos con degradado o fotos.</figcaption></figure>
+<figure><div class="cell cl x">${inline('simbolo.svg', '', 'style="height:64px;width:64px;transform:scaleX(1.5)"')}<small></small></div><figcaption>No estirar ni deformar.</figcaption></figure>
+<figure><div class="cell cl x"><svg viewBox="0 0 64 64" style="height:64px">${M.simbolo('#0a7580', '#ffffff')}</svg></div><figcaption>No ponerle color: la marca es en blanco y negro.</figcaption></figure>
+<figure><div class="cell cl x"><svg viewBox="${M.VB_NOMBRE}" style="height:28px">${M.nombreG('#0b0b0c')}</svg><svg viewBox="0 0 64 64" style="height:40px;margin-left:8px">${M.simbolo('#0b0b0c', '#ffffff')}</svg></div><figcaption>No poner el símbolo al lado del nombre: la C quedaría repetida.</figcaption></figure>
+<figure><div class="cell cl x"><span style="font:800 40px var(--ui);color:#1c1c1e">Editor <span style="background:#0b0b0c;color:#fff;padding:0 6px;border-radius:8px">C</span></span></div><figcaption>No destacar la C del nombre ni escribirlo con otra fuente: usar los SVG.</figcaption></figure>
+<figure><div class="cell cl x" style="background:linear-gradient(135deg,#7c5cff,#2fb7ff)">${inline('simbolo.svg', '', 'style="height:64px;width:64px"')}</div><figcaption>Sin degradados, sombras, brillos ni efectos; ni sobre fondos con degradado o fotos.</figcaption></figure>
 </div>
 <h3>Qué no entra en la interfaz</h3>
 <p>Sin emoji, sin íconos de chispa, estrella o varita, sin tarjetas iguales en grilla con ícono, título y descripción, sin degradados ni cristal esmerilado, sin ilustraciones genéricas, sin textos grises diminutos (el mínimo es 13 px y 4,5 : 1). Los controles se reconocen por su forma y su texto, no solo por el color.</p>
