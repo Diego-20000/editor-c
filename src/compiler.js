@@ -944,10 +944,11 @@
       const ps = [];
       for (const p of f.params) { this.declare(p.name, p.array ? { type: p.type, js: 'v_' + p.name, assigned: true, array: true, ndims: p.dims, param: true } : { type: p.type, js: 'v_' + p.name, assigned: true, scalar: true, param: true }, p.line); ps.push('v_' + p.name); }
       const body = this.stmtList(f.body.body);
+      const trazaFin = this.opts.trace && f.name === 'main' ? '\n$.tr(0,' + this.trazaVars() + ');' : '';   // estado final del programa
       this.pop();
       if (info.ret !== 'void' && f.name !== 'main' && !this.alwaysReturns(f.body)) { let hayRet = false; each(f.body, (x) => { if (x.k === 'return') hayRet = true; }); this.warn("la función '" + f.name + "' puede terminar sin ejecutar 'return' en algún caso: en C devuelve un valor basura. Agrega un return al final", f.body.end || f.line, hayRet ? 'FUN-012' : 'FUN-011'); }
       this.cur = null;
-      const tail = f.name === 'main' ? '\nreturn 0;' : '';
+      const tail = f.name === 'main' ? trazaFin + '\nreturn 0;' : '';
       if (f.name === 'main') ps.forEach((q, i) => { ps[i] = i === 0 ? q + '=1' : i === 1 ? q + '=[$.cstr("./a.out")]' : q; });
       let temps = ''; for (let i = 1; i <= this.ntemp; i++) temps += 'let $a' + i + ',$i' + i + ';';
       return (info.async ? 'async ' : '') + 'function f_' + f.name + '(' + ps.join(',') + '){let $t;' + temps + this.fnHoist.join('') + '\n' + body + tail + '\n}';
@@ -960,10 +961,12 @@
     stmt(s) {
       const r = this.stmt0(s);
       if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl') return r;
+      return '$.tr(' + s.line + ',' + this.trazaVars() + ');' + (r.startsWith('{') ? '' : '\n') + r;
+    }
+    trazaVars() {
       const vis = new Map();
       for (const sc of this.scopes) for (const [nombre, info] of sc) if (info && info.js && !info.array && !info.param && /^[A-Za-z_]\w*$/.test(nombre)) vis.set(nombre, info.js);
-      const objeto = '{' + Array.from(vis, ([n, j]) => JSON.stringify(n) + ':' + j).join(',') + '}';
-      return '$.tr(' + s.line + ',' + objeto + ');' + (r.startsWith('{') ? '' : '\n') + r;
+      return '{' + Array.from(vis, ([n, j]) => JSON.stringify(n) + ':' + j).join(',') + '}';
     }
     stmt0(s) {
       if (s.line) this.curLine = s.line;

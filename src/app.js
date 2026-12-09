@@ -1861,6 +1861,85 @@ self.postMessage({ type: 'ready' });`;
     pos += Math.min(l.length, Math.max(sang, col)); ta.setSelectionRange(pos, pos);
     toast('Código ordenado. Si no te gusta, Ctrl+Z lo deshace.');
   });
+  /* ---------- Paso a paso: graba la ejecución con la opción trace del compilador y la reproduce (línea, memoria y cuenta de cada paso) ---------- */
+  (function () {
+    const dlg = $('dPaso'), TOPE = 3000;
+    let pasos = [], pos = 0, timer = null, lineas = [];
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const ficha = (t, c) => '<span class="paso-fi' + (c ? ' ' + c : '') + '">' + esc(t) + '</span>';
+    const flecha = '<span class="paso-fl" aria-hidden="true">→</span>';
+    const parar = () => { if (timer) { clearInterval(timer); timer = null; $('pasoRep').textContent = 'Reproducir'; } };
+    function cuenta(p) {
+      const txt = (lineas[p.l - 1] || '').trim(), a = p.antes, d = p.despues;
+      let m;
+      if ((m = /^([A-Za-z_]\w*)\s*=\s*([^=;][^;]*);$/.exec(txt)) && /^[\w\s+\-*\/%().]+$/.test(m[2]) && Object.prototype.hasOwnProperty.call(d, m[1])) {
+        const expr = m[2].trim(), sust = expr.replace(/\b[A-Za-z_]\w*\b/g, (n) => (Object.prototype.hasOwnProperty.call(a, n) ? String(a[n]) : n));
+        if (/^-?\d+(\.\d+)?$/.test(expr)) return '<div class="paso-fila">' + ficha(expr, 'val') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Se guarda el valor en la caja.</p>';
+        return '<div class="paso-fila">' + ficha(expr) + (sust !== expr ? flecha + ficha(sust, 'val') : '') + flecha + ficha(d[m[1]], 'res') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Primero se resuelve la cuenta con los valores de ahora y después se guarda.</p>';
+      }
+      if ((m = /scanf\s*\(.*&\s*([A-Za-z_]\w*)/.exec(txt)) && Object.prototype.hasOwnProperty.call(d, m[1])) return '<div class="paso-fila">' + ficha('teclado') + flecha + ficha(d[m[1]], 'val') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">El programa espera un dato y lo guarda.</p>';
+      if (/^printf\s*\(/.test(txt)) { const nuevo = p.salidaDespues.slice(p.salidaAntes.length); return '<div class="paso-fila">' + ficha(nuevo.replace(/\n/g, '↵') || '(nada)', 'val') + flecha + ficha('pantalla') + '</div><p class="paso-pie">Se escribe en la pantalla.</p>'; }
+      const cam = Object.keys(d).filter((k) => a[k] !== d[k]);
+      return '<div class="paso-fila">' + ficha(txt) + '</div><p class="paso-pie">' + (cam.length ? 'Cambió: ' + esc(cam.join(', ')) + '.' : 'No cambió ninguna variable.') + '</p>';
+    }
+    function pinta() {
+      const p = pasos[pos]; if (!p) return;
+      let h = '';
+      lineas.forEach((l, i) => { h += '<div class="paso-ln' + (i + 1 === p.l ? ' on' : '') + '"><i>' + (i + 1) + '</i><span>' + esc(l) + '</span></div>'; });
+      $('pasoCod').innerHTML = h;
+      const on = $('pasoCod').querySelector('.paso-ln.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+      $('pasoNum').textContent = 'paso ' + (pos + 1) + ' de ' + pasos.length;
+      let m = '';
+      Object.keys(p.despues).forEach((k) => {
+        const cam = p.antes[k] !== p.despues[k];
+        m += '<div class="paso-caja' + (cam ? ' cambio' : '') + '"><b>' + esc(k) + '</b><span>' + esc(p.despues[k]) + '</span><small>' + (cam ? 'antes: ' + esc(p.antes[k]) : '') + '</small></div>';
+      });
+      $('pasoMem').innerHTML = m;
+      $('pasoCuenta').innerHTML = cuenta(p);
+      const veces = pasos.filter((q) => q.l === p.l).length, vez = pasos.slice(0, pos + 1).filter((q) => q.l === p.l).length;
+      $('pasoVuelta').textContent = veces > 1 ? '↻ vuelta ' + vez : '';
+      $('pasoPant').textContent = p.salidaDespues || '(todavía no se mostró nada)';
+      $('pasoAtr').disabled = pos === 0; $('pasoSig').disabled = pos === pasos.length - 1;
+    }
+    function iniciar() {
+      parar();
+      const src = ta.value; lineas = src.split('\n');
+      let res; try { res = CCompiler.compile(src, { trace: true, yieldLoops: true }); } catch (e) { res = null; }
+      if (!res || res.errors.length || !res.js || typeof CRT === 'undefined') { toast('El programa tiene errores: ejecútalo y corrígelos primero.'); return; }
+      const q = inTxt.value.replace(/\r\n?/g, '\n'), ent = q.trim() ? q.replace(/\n$/, '').split('\n') : [];
+      const recs = []; let out = '', cancelado = false, falto = false, tope = false;
+      const io = {
+        cancelled: () => cancelado,
+        write(s) { out += s; if (out.length > 20000) cancelado = true; },
+        readLine() { if (ent.length) return Promise.resolve(ent.shift()); falto = true; return Promise.resolve(null); },
+        trace(l, v) { if (recs.length >= TOPE) { tope = true; cancelado = true; return; } recs.push({ l: l, v: Object.assign({}, v), out: out }); }
+      };
+      CRT.runProgram(res.js, io).then((r) => {
+        pasos = [];
+        for (let i = 0; i + 1 < recs.length; i++) if (recs[i].l) pasos.push({ l: recs[i].l, antes: recs[i].v, despues: recs[i + 1].v, salidaAntes: recs[i].out, salidaDespues: recs[i + 1].out });
+        if (!pasos.length) { toast('No hay pasos que mostrar en este programa.'); return; }
+        const av = [];
+        if (falto) av.push('El programa pidió más datos de los que hay en «Entrada».');
+        if (tope) av.push('Se muestran solo los primeros ' + TOPE + ' pasos.');
+        if (r && r.error) av.push('El programa terminó con un error en la línea ' + (r.line || '?') + '.');
+        $('pasoAviso').textContent = av.length ? av.join(' ') : 'Los datos se toman de «Entrada». Usa Siguiente o Reproducir.';
+        pos = 0; dlg.showModal(); pinta();
+      });
+    }
+    $('pasoBtn').addEventListener('click', () => { $('more').open = matchMedia('(min-width: 1100px)').matches; iniciar(); });
+    $('pasoRei').addEventListener('click', () => { parar(); pos = 0; pinta(); });
+    $('pasoAtr').addEventListener('click', () => { parar(); if (pos > 0) { pos--; pinta(); } });
+    $('pasoSig').addEventListener('click', () => { parar(); if (pos < pasos.length - 1) { pos++; pinta(); } });
+    $('pasoRep').addEventListener('click', () => {
+      if (timer) { parar(); return; }
+      if (pos >= pasos.length - 1) pos = 0;
+      $('pasoRep').textContent = 'Pausa';
+      timer = setInterval(() => { if (pos < pasos.length - 1) { pos++; pinta(); } else parar(); }, 900);
+      pinta();
+    });
+    dlg.addEventListener('close', parar);
+  })();
+
   $('pruebas').addEventListener('click', () => { $('more').open = matchMedia('(min-width: 1100px)').matches; pruAbrir(); });
   $('pruAdd').addEventListener('click', () => {
     const T = pruTests(); if (!cur) return;
