@@ -384,11 +384,11 @@ const srv = http.createServer((q, r) => {
       await pg.evaluate(() => document.getElementById('avisar').click());
       const abre = await pg.waitForSelector('#dCasos[open]', { timeout: 3000 }).then(() => true, () => false);
       check(abre, '«Avisar a Diego» abre aunque el programa tenga medio carácter (par suelto)');
-      const href = await pg.evaluate(() => document.getElementById('cWa').getAttribute('href') || '');
-      check(/^https:\/\/wa\.me\/\d*\?text=/.test(href), 'el enlace de WhatsApp se arma y solo apunta a wa.me (' + href.slice(0, 28) + '…)');
+      const href = await pg.evaluate(() => document.getElementById('cMail').getAttribute('href') || '');
+      check(/^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=[^&]*&su=[^&]*&body=/.test(href), 'el enlace de correo se arma y solo apunta a mail.google.com (' + href.slice(0, 28) + '…)');
       await pg.evaluate((p) => { const n = document.getElementById('cNota2'); n.value = p + ' \ud800'; n.dispatchEvent(new Event('input', { bubbles: true })); }, P);
-      const href2 = await pg.evaluate(() => document.getElementById('cWa').getAttribute('href') || '');
-      check(/^https:\/\/wa\.me\/\d*\?text=/.test(href2) && href2.length < 2100, 'con una nota hostil el enlace sigue siendo de wa.me y de largo acotado (' + href2.length + ')');
+      const href2 = await pg.evaluate(() => document.getElementById('cMail').getAttribute('href') || '');
+      check(/^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=[^&]*&su=[^&]*&body=/.test(href2) && href2.length < 2300, 'con una nota hostil el enlace sigue siendo de mail.google.com y de largo acotado (' + href2.length + ')');
       const previa = await pg.$eval('#cPrev', (p) => p.textContent);
       check(previa.indexOf('<img') >= 0, 'la vista previa muestra la nota como texto');
       await cerrar(pg);

@@ -903,7 +903,7 @@
       if (!this.funcs.has('main')) this.err("no hay función main(): el programa empieza en 'main() { ... }'", 1);
       else {
         const mf = this.funcs.get('main');
-        if (this.items.mainSinTipo) this.err("falta el tipo de la función 'main': gcc 14 no lo acepta (gcc 13 solo avisaba). Se escribe int main() { ... }", this.items.mainSinTipo, 'POR-006');
+        if (this.items.mainSinTipo) this.warn("falta el tipo de la función 'main': gcc 13 lo acepta con un aviso, pero Programiz y gcc 14 lo rechazan. Se escribe int main() { ... }", this.items.mainSinTipo, 'POR-006');
         if (mf.ret === 'void') this.warn("main tiene que devolver int: con 'void main' funciona en algunos compiladores (Code::Blocks), pero gcc avisa", mf.line, 'POR-005', 'FUN-023');
         if (mf.params.length === 1) this.warn("main recibe cero parámetros o dos (argc y argv), no uno solo", mf.line, 'FUN-025');
       }
@@ -2712,7 +2712,7 @@
   function reglasKB(g, items) { new Reglas(g, items).run(); }
 
   const CODIGOS = [
-    [/falta el tipo de la función/, 'sin-tipo-retorno'],
+    [/falta el tipo de la función/, 'sin-tipo-retorno'],  // ahora es aviso (W-)
     [/comparar un decimal|a < b < c|XOR|operación de bits/, 'comparacion'], [/sin condición de corte|nunca termina|no termina nunca|probable que nunca/, 'bucle-infinito'],
     [/falta un ';'/, 'falta-punto-coma'], [/falta cerrar la llave/, 'llave-sin-cerrar'],
     [/a scanf le falta el '&'|scanf necesita '&'/, 'scanf-sin-amp'], [/scanf pide leer/, 'scanf-faltan-variables'], [/scanf lee|scanf:|texto del scanf|al final del scanf/, 'scanf-formato'], [/printf:|printf pide|printf recibe/, 'printf-formato'],
