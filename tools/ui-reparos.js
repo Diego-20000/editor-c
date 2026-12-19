@@ -604,6 +604,16 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
     await cx.close();
   }
 
+  // 19) aviso visible de que el editor es para aprender lo básico de C (escritorio y celular, sin desbordar)
+  for (const [lab, opt] of [['escritorio', { viewport: { width: 1366, height: 768 } }], ['celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+    const cx = await br.newContext(opt); const pg = await cx.newPage();
+    await pg.goto(url); await pg.waitForSelector('#code');
+    const r = await pg.evaluate(() => { const n = document.querySelector('.nivel'); return { vis: !!n && n.offsetParent !== null, txt: n ? n.innerText : '', sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+    check(r.vis && /básico/i.test(r.txt), 'aviso «C básico» visible arriba (' + lab + '): «' + r.txt + '»');
+    check(r.sw <= r.iw, 'aviso «C básico» no desborda la pantalla (' + lab + ')');
+    await cx.close();
+  }
+
   await br.close();
   console.log(ok + ' ok, ' + fallas + ' fallas');
   process.exit(fallas ? 1 : 0);

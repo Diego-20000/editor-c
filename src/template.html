@@ -13,7 +13,7 @@
 <body>
 <!--@@ICONOS@@-->
 <header class="bar">
-  <div class="brand"><div><h1 aria-label="Editor C"><!--@@NOMBRE@@--></h1><p>Sin anuncios · corre en tu navegador</p></div></div>
+  <div class="brand"><div><h1 aria-label="Editor C"><!--@@NOMBRE@@--></h1><p>Sin anuncios · corre en tu navegador</p><span class="nivel" title="Para aprender lo básico de C, lo que enseña la materia. Todavía no tiene punteros, struct, enum ni archivos."><span class="nl">Para aprender C básico</span><span class="nc">C básico</span></span></div></div>
   <div class="actions">
     <button id="run" class="btn primary" title="Ejecutar (Ctrl+Enter o F5)"><svg class="i" aria-hidden="true"><use href="#i-ejecutar"/></svg><span>Ejecutar</span></button>
     <button id="stop" class="btn danger" title="Detener la ejecución" aria-label="Detener" disabled><svg class="i" aria-hidden="true"><use href="#i-detener"/></svg><span>Detener</span></button>
@@ -296,6 +296,7 @@
 <dialog id="dAyuda" class="wide ayuda" aria-labelledby="tAyuda">
   <div class="ahead"><h2 id="tAyuda">Ayuda</h2><button type="button" class="btn mini ico" data-close aria-label="Cerrar la ayuda" title="Cerrar (Esc)"><svg class="i" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
   <form id="aForm" role="search" autocomplete="off"><svg class="i" aria-hidden="true"><use href="#i-buscar"/></svg><input id="aQ" type="search" placeholder="Busca una duda: scanf, %d, ¿por qué 7/2 da 3?" aria-label="Buscar en la ayuda" spellcheck="false" autocapitalize="off" enterkeyhint="search"></form>
+  <p class="fine">Este editor es para aprender lo básico de C (tipos, <code>printf</code>/<code>scanf</code>, <code>if</code>, <code>for</code>, <code>while</code>, <code>switch</code>, funciones y arreglos). Todavía no tiene punteros, <code>struct</code>, <code>enum</code> ni archivos.</p>
   <p class="fine alive" id="aLive" role="status" aria-live="polite"></p>
   <div id="aRes">
     <div id="aSug" class="sugs"></div>
