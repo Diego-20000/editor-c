@@ -18,16 +18,16 @@ Editor de C que corre en el navegador del alumno, en español, sin cuentas, sin 
 El alumno también puede cambiar la ayuda en Ajustes, y queda guardado en su dispositivo. El enlace decide el punto de partida.
 
 ## Pruebas de funcionamiento
-En el menú «Más» → **«Pruebas»** el alumno guarda varias entradas con su programa (por ejemplo «el 6 justo», «todo en cero»), las ejecuta todas juntas y baja **una sola captura** con el código y todas las pruebas. Es lo que pide la Unidad 4 (4.3 Pruebas). Las pruebas se guardan en su dispositivo, junto con el programa.
+En el menú «Más» → **«Pruebas»** el alumno guarda varias entradas con su programa (por ejemplo «el 6 justo», «todo en cero»), las ejecuta todas juntas y baja **una sola captura** con el código y todas las pruebas. Es lo que pide la Unidad 4 (4.3 Pruebas). Las pruebas se guardan en su dispositivo, junto con el programa. En cada una puede escribir **qué debería mostrar** el programa, y al ejecutarlas el editor le dice si coincide. No hace falta copiar toda la pantalla: alcanza con lo importante, un renglón por cada cosa.
 
 ## Ordenar código
 En «Más» → **«Ordenar»** el editor acomoda la sangría y los espacios del programa, sin cambiar lo que hace (no toca nombres, números, textos ni comentarios). Es opcional: el alumno lo elige y lo puede deshacer con Ctrl+Z. Sirve para entregar capturas prolijas y para ver qué llave quedó sin cerrar.
 
 ## Qué entrega el alumno
-El botón **Captura** arma una imagen PNG con su nombre, curso y materia (los carga una vez en Ajustes), el código, los datos de entrada y la salida. La sube a Classroom o la manda por donde prefieras. Se puede elegir la disposición (código y salida lado a lado o uno abajo del otro).
+El botón **Captura** arma una imagen PNG con su nombre, curso y materia (los carga una vez en Ajustes), el código, los datos de entrada y la salida. La sube a Classroom o la manda por donde prefieras. Se puede elegir la disposición (código y salida lado a lado o uno abajo del otro). Con **Imprimir o PDF** (o Ctrl+P) sale una hoja con lo mismo, para entregar en papel.
 
 ## Pasar un programa a los alumnos
-En el menú «Más» → **«Pasar a otro dispositivo»** se arma un enlace con el programa adentro. Lo envías por WhatsApp o Classroom y al abrirlo, el alumno ve una vista previa y decide si lo abre como programa nuevo. El programa viaja dentro del enlace: no se sube a ningún servidor. Sirve para dar un código inicial para completar.
+En el menú «Más» → **«Pasar a otro dispositivo»** se arma un enlace con el programa adentro. Lo envías por WhatsApp o Classroom y al abrirlo, el alumno ve una vista previa y decide si lo abre como programa nuevo. El programa viaja dentro del enlace: no se sube a ningún servidor. Sirve para dar un código inicial para completar. Si el programa tiene pruebas guardadas, viajan en el enlace: puedes dar un ejercicio con sus casos y lo que debería mostrar cada uno.
 
 ## Qué compila y qué no
 Pensado para el C de la materia: `char`, `int`, `float`, `double`, `long`, `unsigned`, `printf`/`scanf` con sus formatos, `if`, `switch`, `for`, `while`, funciones con prototipos, arreglos, textos y `math.h`. Los resultados se comparan contra gcc 13 en más de 200 programas.

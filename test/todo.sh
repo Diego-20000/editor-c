@@ -34,6 +34,7 @@ paso "Ejemplos del editor"            300 node test/ejemplos.js
 paso "Nombres del alumno (¿qué es?)"   300 node test/nombres.test.js
 paso "Ayuda completa (¿qué es?)"       300 node test/ayuda-completa.test.js
 paso "Español neutro (sin voseo)"       120 node test/neutro.test.js
+paso "Resultado esperado de las pruebas" 30 node test/coincide.test.js
 paso "Ordenar código (forma, no contenido)" 300 node test/ordenar.test.js
 paso "Seguridad (motor y datos)"     300 node test/seguridad.test.js
 paso "App de escritorio (servidor y actualizador)" 120 node test/app.test.js

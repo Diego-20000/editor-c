@@ -215,7 +215,7 @@
 
 <dialog id="dPru" class="wide" aria-labelledby="tPru">
   <h2 id="tPru">Pruebas de funcionamiento</h2>
-  <p>Guarda varias entradas con este programa, ejecútalas todas juntas y sácales las capturas: una por prueba (con vista previa, nombre y descarga en .zip) o una sola con todas. Se guardan en este dispositivo.</p>
+  <p>Guarda varias entradas y escribe qué debería mostrar el programa con cada una: al ejecutarlas te dice si coincide. Alcanza con lo importante, un renglón por cada cosa. También puedes sacarles capturas. Se guardan en este dispositivo.</p>
   <ul class="prulist" id="pruList"></ul>
   <p class="fine" id="pruVacio">Todavía no hay pruebas. Escribe una entrada en «Entrada» (en la consola) y aprieta «Guardar la entrada actual», o crea una vacía y escríbela aquí.</p>
   <div class="drow"><button id="pruAdd" class="btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-mas"/></svg>Guardar la entrada actual como prueba</button></div>
@@ -243,7 +243,7 @@
     <p class="fine" id="shotFalta" hidden>Falta tu nombre o tu curso: se cargan una sola vez en Ajustes y salen en la cabecera de la captura.</p>
   </div>
   <div class="shotbox" id="shotBox"><div class="carga" aria-live="polite">Armando la imagen…</div><img id="shotImg" decoding="async" alt="Vista previa de la captura: cabecera, código, entrada y salida"></div>
-  <div class="drow"><button id="shotDl" class="btn primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-descargar"/></svg>Descargar PNG</button><button id="shotShare" class="btn" type="button" hidden><svg class="i" aria-hidden="true"><use href="#i-compartir"/></svg>Compartir</button><button class="btn" type="button" data-close>Cancelar</button></div>
+  <div class="drow"><button id="shotDl" class="btn primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-descargar"/></svg>Descargar PNG</button><button id="shotPrint" class="btn" type="button" title="Una hoja con el código, la entrada y la salida (Ctrl+P)">Imprimir o PDF</button><button id="shotShare" class="btn" type="button" hidden><svg class="i" aria-hidden="true"><use href="#i-compartir"/></svg>Compartir</button><button class="btn" type="button" data-close>Cancelar</button></div>
 </dialog>
 
 <dialog id="dEj" aria-labelledby="tEj" class="wide">
@@ -347,6 +347,7 @@
     <button id="pasoAtr" class="btn" type="button">Atrás</button>
     <button id="pasoSig" class="btn primary" type="button">Siguiente</button>
     <button id="pasoRep" class="btn" type="button">Reproducir</button>
+    <button id="pasoFin" class="btn" type="button">Ir al final</button>
   </div>
   <div class="paso-cols">
     <div class="paso-box"><h3>Programa <span id="pasoNum" class="muted"></span></h3><div id="pasoCod" class="paso-cod"></div></div>
@@ -359,6 +360,7 @@
   <div class="drow"><button class="btn primary" type="button" data-close>Cerrar</button></div>
 </dialog>
 
+<div id="hoja" class="hoja" aria-hidden="true"></div>
 <div class="bubble" id="bubble" role="dialog" aria-label="¿Qué es esto?" hidden></div>
 <input type="file" id="file" hidden>
 <input type="file" id="fileJson" hidden>

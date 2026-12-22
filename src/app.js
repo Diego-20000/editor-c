@@ -74,10 +74,10 @@
 
   /* ---------- programas guardados ---------- */
   const MAX_PRUEBAS = 30;
-  // pruebas guardadas con un programa: [{ n: nombre, i: entrada }]
+  // pruebas guardadas con un programa: [{ n: nombre, i: entrada, e: lo que debería mostrar (si el alumno lo escribió) }]
   function pruLimpiar(t) {
     if (!Array.isArray(t)) return undefined;
-    const l = t.filter((x) => x && typeof x === 'object' && typeof x.i === 'string').slice(0, MAX_PRUEBAS).map((x) => ({ n: nombreLimpio(x.n, 40), i: x.i.slice(0, 5000) }));
+    const l = t.filter((x) => x && typeof x === 'object' && typeof x.i === 'string').slice(0, MAX_PRUEBAS).map((x) => Object.assign({ n: nombreLimpio(x.n, 40), i: x.i.slice(0, 5000) }, typeof x.e === 'string' && x.e.trim() ? { e: x.e.slice(0, 2000) } : {}));
     return l.length ? l : undefined;
   }
   // un programa guardado: solo los campos conocidos, cada uno con su tipo (lo demás se descarta)
@@ -1712,25 +1712,74 @@ self.postMessage({ type: 'ready' });`;
   }
   $('shot').addEventListener('click', () => { if (salidaVieja()) toast('Cambiaste el programa o la entrada después de ejecutar. Ejecuta de nuevo para que la salida sea la de este código.'); abrirShot(false); });
 
+  /* ---------- imprimir (Ctrl+P o el botón de la captura): una hoja con el código, la entrada y la salida, sin la interfaz ---------- */
+  function armarHoja() {
+    const h = $('hoja'); h.textContent = '';
+    h.appendChild(el('h1', '', (cur && cur.name) || 'Programa'));
+    const d = new Date(), quien = [user.name, user.dni, user.curso, user.mat, user.ciclo].filter(Boolean).join(' · ');
+    h.appendChild(el('p', 'hdat', (quien ? quien + ' · ' : '') + pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear()));
+    h.appendChild(el('h2', '', 'Código'));
+    const ol = el('ol'), src = ta.value.replace(/\n+$/, ''); let li = el('li');
+    ol.style.setProperty('--dig', String(src.split('\n').length).length);
+    tokens(src).forEach(([cls, t]) => t.split('\n').forEach((parte, i) => { if (i > 0) { ol.appendChild(li); li = el('li'); } if (parte) li.appendChild(el('span', cls || '', parte)); }));
+    ol.appendChild(li); h.appendChild(ol);
+    if (inTxt.value.trim()) { h.appendChild(el('h2', '', 'Entrada')); h.appendChild(el('pre', '', inTxt.value.replace(/\n+$/, ''))); }
+    if (salidaVieja()) { h.appendChild(el('h2', '', 'Salida')); h.appendChild(el('p', '', '(el programa o la entrada cambiaron: ejecuta de nuevo)')); }
+    else if (ejecutado && out.childNodes.length) {
+      const pre = el('pre');
+      out.childNodes.forEach((n) => { if (n.nodeType === 3) pre.appendChild(document.createTextNode(n.textContent)); else if (!n.classList.contains('stdin') && !n.classList.contains('eofbtn')) pre.appendChild(el('span', n.className, n.textContent)); });
+      h.appendChild(el('h2', '', 'Salida')); h.appendChild(pre);
+    }
+  }
+  window.addEventListener('beforeprint', armarHoja);
+  window.addEventListener('afterprint', () => { $('hoja').textContent = ''; });
+  $('shotPrint').addEventListener('click', () => { armarHoja(); window.print(); });
+
   /* ---------- pruebas: varias entradas guardadas con el programa y «Ejecutar todas» ---------- */
   const dPru = $('dPru');
   let pruRes = null;   // { code, items: [{ estado, out, ... }] } de la última vez que se ejecutaron todas con este código
   const pruTests = () => { if (!cur) return []; if (!Array.isArray(cur.tests)) cur.tests = []; return cur.tests; };
+  /* Resultado esperado: el alumno escribe qué debería mostrar el programa y acá se mira si aparece en la salida. No hace falta copiar
+     toda la pantalla: alcanza con lo importante, un renglón por cada cosa y en orden. No importan los espacios de más. Un número tiene que
+     estar entero (esperar 5 no se cumple con 15, 5.2 ni -5). Devuelve null si está todo, o el primer renglón que no apareció. */
+  function loQueFalta(esperado, salida) {
+    const junta = (t) => t.replace(/\s+/g, ' ').trim(), donde = junta(salida);
+    let desde = 0;
+    for (const ren of String(esperado).split('\n').map(junta).filter(Boolean)) {
+      let p = donde.indexOf(ren, desde);
+      const suelto = (i) => {
+        const a = donde.slice(0, i), d = donde.slice(i + ren.length);
+        if (/^[\p{L}\p{N}_]/u.test(ren) && (/[\p{L}\p{N}_]$/u.test(a) || (/^\d/.test(ren) && (/\d[.,]$/.test(a) || /(^|[^\p{L}\p{N}_)\s])-$|(^|\s)-$/u.test(a))))) return false;
+        return !(/[\p{L}\p{N}_]$/u.test(ren) && (/^[\p{L}\p{N}_]/u.test(d) || (/\d$/.test(ren) && /^[.,]\d/.test(d))));
+      };
+      while (p >= 0 && !suelto(p)) p = donde.indexOf(ren, p + 1);
+      if (p < 0) return ren;
+      desde = p + ren.length;
+    }
+    return null;
+  }
+  // { ok, txt } de una prueba con resultado esperado; null si el alumno no escribió ninguno
+  function pruVeredicto(p, r) {
+    if (!p.e || !p.e.trim()) return null;
+    if (r.estado !== 'ok') return { ok: false, txt: 'No se puede comparar: la prueba no terminó.' };
+    const f = loQueFalta(p.e, r.sal || '');
+    return f === null ? { ok: true, txt: 'Coincide: apareció lo que esperabas.' } : { ok: false, txt: 'No coincide: no apareció «' + (f.length > 60 ? f.slice(0, 60) + '…' : f) + '».' };
+  }
   function correrCaso(src, entrada) {
     return new Promise((resolve) => {
       let w; try { w = makeWorker(); } catch (e) { resolve({ estado: 'sin', out: '' }); return; }
       const q = String(entrada).replace(/\r\n?/g, '\n'), lineas = q.trim() ? q.replace(/\n$/, '').split('\n') : [];
-      let out = '', fin = false, t = null;
-      const cerrar = (r) => { if (fin) return; fin = true; clearTimeout(t); w.terminate(); resolve(r); };
+      let out = '', sal = '', fin = false, t = null;   // out: como se ve en la consola, con lo tecleado; sal: solo lo que escribió el programa
+      const cerrar = (r) => { if (fin) return; fin = true; r.sal = sal; clearTimeout(t); w.terminate(); resolve(r); };
       t = setTimeout(() => cerrar({ estado: 'tiempo', out }), 8000);
       w.onerror = () => cerrar({ estado: 'sin', out });
       w.onmessage = (ev) => {
         const m = ev.data;
         if (m.type === 'ready') w.postMessage({ type: 'run', src });
         else if (m.type === 'compiled') { if (m.res.errors.length) cerrar({ estado: 'compila', out: '', errs: m.res.errors }); }
-        else if (m.type === 'out') { out += m.s; if (out.length > 20000) cerrar({ estado: 'larga', out: out.slice(0, 20000) }); }
+        else if (m.type === 'out') { out += m.s; sal += m.s; if (out.length > 20000) cerrar({ estado: 'larga', out: out.slice(0, 20000) }); }
         else if (m.type === 'cap') cerrar({ estado: 'larga', out });
-        else if (m.type === 'need') { if (lineas.length) { const l = lineas.shift(); out += l + '\n'; w.postMessage({ type: 'line', s: l }); } else w.postMessage({ type: 'eof' }); }
+        else if (m.type === 'need') { sal += '\n'; if (lineas.length) { const l = lineas.shift(); out += l + '\n'; w.postMessage({ type: 'line', s: l }); } else w.postMessage({ type: 'eof' }); }
         else if (m.type === 'done') { const r = m.res || {}; cerrar(r.error ? { estado: 'falla', out, linea: r.line } : { estado: 'ok', out, code: r.code === undefined || r.code === null ? 0 : r.code }); }
       };
     });
@@ -1743,6 +1792,8 @@ self.postMessage({ type: 'ready' });`;
     if (r.estado === 'larga') return 'Se cortó: demasiada salida.';
     return 'Este navegador no permite ejecutar las pruebas juntas.';
   }
+  // en la captura: lo esperado y si coincidió
+  function pruVerSegs(p, r) { const v = pruVeredicto(p, r); return v ? [['dim', 'Esperado: ' + p.e.trim().split('\n').map((l) => l.trim()).filter(Boolean).join(' / ') + '\n'], [v.ok ? 'ok' : 'er', (v.ok ? '✓ ' : '✗ ') + v.txt + '\n']] : []; }
   function pruSegs() {
     const segs = [], T = pruTests();
     pruRes.items.forEach((r, i) => {
@@ -1752,6 +1803,7 @@ self.postMessage({ type: 'ready' });`;
       if (ent) segs.push(['dim', 'Entrada: '], ['in', ent.split('\n').join('  ') + '\n']);
       if (r.out) segs.push([null, r.out.replace(/\n?$/, '\n')]);
       const e = pruEstadoTxt(r); if (e) segs.push([r.estado === 'ok' ? 'dim' : 'er', e + '\n']);
+      pruVerSegs(p, r).forEach((x) => segs.push(x));
       if (i < pruRes.items.length - 1) segs.push([null, '\n']);
     });
     return segs;
@@ -1771,8 +1823,14 @@ self.postMessage({ type: 'ready' });`;
       cab.appendChild(btnEl('Borrar', 'mini danger', () => { T.splice(i, 1); pruRes = null; persist(); pruRender(); }, 'Borrar la prueba ' + (i + 1)));
       li.appendChild(cab);
       const en = el('textarea'); en.rows = Math.min(6, Math.max(2, p.i.split('\n').length)); en.value = p.i; en.spellcheck = false; en.setAttribute('aria-label', 'Entrada de la prueba ' + (i + 1));
-      en.addEventListener('input', () => { p.i = en.value; if (pruRes) { pruRes = null; li.querySelectorAll('.pruout').forEach((n) => n.remove()); } persist(); });
-      li.appendChild(en);
+      en.addEventListener('input', () => { p.i = en.value; if (pruRes) { pruRes = null; li.querySelectorAll('.pruout').forEach((n) => n.remove()); $('pruList').querySelectorAll('.pruver').forEach((n) => { n.hidden = true; }); $('pruEstado').textContent = ''; } persist(); });
+      const es = el('textarea'); es.rows = Math.min(6, Math.max(2, (p.e || '').split('\n').length)); es.value = p.e || ''; es.maxLength = 2000; es.spellcheck = false; es.placeholder = 'Por ejemplo: El promedio es 7.50'; es.setAttribute('aria-label', 'Qué debería mostrar la prueba ' + (i + 1));
+      const chip = el('p', 'pruver'); chip.setAttribute('role', 'status');
+      const ver = () => { const v = fresca && pruRes ? pruVeredicto(p, pruRes.items[i]) : null; chip.hidden = !v; if (v) { chip.className = 'pruver ' + (v.ok ? 'ok' : 'er'); chip.textContent = (v.ok ? '✓ ' : '✗ ') + v.txt; } };
+      es.addEventListener('input', () => { if (es.value.trim()) p.e = es.value; else delete p.e; ver(); if (pruRes) $('pruEstado').textContent = pruResumen(); persist(); });
+      const dos = el('div', 'prudos'), lE = el('label'), lS = el('label');
+      lE.appendChild(el('span', '', 'Entrada')); lE.appendChild(en); lS.appendChild(el('span', '', 'Debería mostrar (opcional)')); lS.appendChild(es);
+      dos.appendChild(lE); dos.appendChild(lS); li.appendChild(dos); li.appendChild(chip); ver();
       if (fresca) {
         const r = pruRes.items[i], pre = el('pre', 'pruout' + (r.estado === 'ok' ? '' : ' er'));
         pre.textContent = (r.out || '') + (pruEstadoTxt(r) ? (r.out && !/\n$/.test(r.out) ? '\n' : '') + pruEstadoTxt(r) : '');
@@ -1781,14 +1839,20 @@ self.postMessage({ type: 'ready' });`;
       ls.appendChild(li);
     });
   }
+  function pruResumen() {
+    const T = pruTests(), items = pruRes.items, bien = items.filter((r) => r.estado === 'ok').length, n = items.length;
+    let t = bien === n ? (n === 1 ? 'La prueba terminó.' : 'Las ' + n + ' pruebas terminaron.') : bien + ' de ' + n + ' pruebas terminaron; revisa las demás.';
+    const v = items.map((r, i) => (T[i] ? pruVeredicto(T[i], r) : null)).filter(Boolean), si = v.filter((x) => x.ok).length;
+    if (v.length) t += ' Con resultado esperado: ' + si + ' de ' + v.length + (v.length === 1 ? ' coincide.' : ' coinciden.');
+    return t;
+  }
   async function pruEjecutarTodas() {
     const T = pruTests(); if (!T.length) return false;
     flushSave(); const src = ta.value, items = [];
     $('pruRun').disabled = true; $('pruShot').disabled = true; $('pruEstado').textContent = 'Ejecutando…';
     for (let k = 0; k < T.length; k++) { $('pruEstado').textContent = 'Ejecutando ' + (k + 1) + ' de ' + T.length + '…'; items.push(await correrCaso(src, T[k].i)); }
     pruRes = { code: src, items };
-    const bien = items.filter((r) => r.estado === 'ok').length;
-    $('pruEstado').textContent = bien === items.length ? 'Las ' + items.length + ' pruebas terminaron.' : bien + ' de ' + items.length + ' pruebas terminaron; revisa las demás.';
+    $('pruEstado').textContent = pruResumen();
     pruRender(); return true;
   }
 
@@ -1827,6 +1891,7 @@ self.postMessage({ type: 'ready' });`;
       try {
         const segs = []; if (it.r.out) segs.push([null, it.r.out]);
         const e = pruEstadoTxt(it.r); if (e) segs.push([it.r.estado === 'ok' ? 'dim' : 'er', (it.r.out && !/\n$/.test(it.r.out) ? '\n' : '') + e + '\n']);
+        if (it.ver.length) { const ult = segs.length ? segs[segs.length - 1][1] : '\n'; if (!/\n$/.test(ult)) segs.push([null, '\n']); it.ver.forEach((x) => segs.push(x)); }
         cv = makePng({ input: true, lado: $('pcLay').value === 'lado', nombre: it.nombre || 'Prueba', segs, entrada: it.entrada });
       } catch (e) { it.chip.textContent = '✗ No se pudo armar la imagen'; resolve(); return; }
       cv.toBlob((b) => {
@@ -1844,8 +1909,8 @@ self.postMessage({ type: 'ready' });`;
     it.inp = el('input'); it.inp.type = 'text'; it.inp.maxLength = 60; it.inp.value = it.nombre; it.inp.setAttribute('aria-label', 'Nombre de la captura de la prueba ' + (k + 1));
     let tm = null;
     it.inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { it.nombre = limpiaNombre(it.inp.value) || it.nombre; pcRender(it); }, 350); });
-    const ok = it.r.estado === 'ok' && it.r.code === 0;
-    it.chip = el('span', 'pcchip' + (ok ? ' ok' : ' er')); it.chip.textContent = (ok ? '✓ Terminó bien' : '✗ ' + (pruEstadoTxt(it.r) || 'Revisa esta prueba'));
+    const v = it.ver.length ? it.ver[1] : null, bien = it.r.estado === 'ok' && it.r.code === 0, ok = bien && (!v || v[0] === 'ok');
+    it.chip = el('span', 'pcchip' + (ok ? ' ok' : ' er')); it.chip.textContent = (v && bien ? v[1].trim() : ok ? '✓ Terminó bien' : '✗ ' + (pruEstadoTxt(it.r) || 'Revisa esta prueba'));
     const ent = el('small'); ent.textContent = 'Entrada: ' + (it.entrada.trim() ? it.entrada.replace(/\n+$/, '').split('\n').join('  ') : '(ninguna)');
     it.dl = btnEl('Descargar', 'mini', () => { if (it.blob) download(it.blob, pcArchivo(it.nombre) + '.png'); }, 'Descargar la captura ' + (k + 1)); it.dl.disabled = true;
     der.appendChild(it.inp); der.appendChild(it.chip); der.appendChild(ent); der.appendChild(it.dl);
@@ -1855,7 +1920,7 @@ self.postMessage({ type: 'ready' });`;
     pcLiberar(); const seq = pcSeq, res = pruRes; $('pcList').textContent = ''; $('pcZip').disabled = true; $('pcEstado').textContent = 'Armando las imágenes…';
     $('pcLay').value = !coarse && window.innerWidth >= 1000 ? 'lado' : 'abajo';
     const T = pruTests(), prog = (cur && cur.name) || 'Programa';
-    pcItems = T.map((p, i) => ({ nombre: limpiaNombre(prog + ' - ' + (p.n && p.n.trim() ? p.n.trim() : 'Prueba ' + (i + 1))), r: res.items[i] || { estado: 'sin', out: '' }, entrada: p.i }));
+    pcItems = T.map((p, i) => ({ nombre: limpiaNombre(prog + ' - ' + (p.n && p.n.trim() ? p.n.trim() : 'Prueba ' + (i + 1))), r: res.items[i] || { estado: 'sin', out: '' }, entrada: p.i, ver: pruVerSegs(p, res.items[i] || { estado: 'sin' }) }));
     dPC.showModal();
     for (let k = 0; k < pcItems.length; k++) { if (seq !== pcSeq) return; pcFila(pcItems[k], k); await pcRender(pcItems[k]); await new Promise((r) => setTimeout(r, 0)); }
     if (seq !== pcSeq) return;
@@ -1902,7 +1967,7 @@ self.postMessage({ type: 'ready' });`;
   /* ---------- Paso a paso: graba la ejecución con la opción trace del compilador y la reproduce (línea, memoria y cuenta de cada paso) ---------- */
   (function () {
     const dlg = $('dPaso'), TOPE = 3000;
-    let pasos = [], pos = 0, timer = null, lineas = [];
+    let pasos = [], pos = 0, timer = null, lineas = [], pasan = new Set();   // pasan: líneas por las que pasó el programa
     const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const ficha = (t, c) => '<span class="paso-fi' + (c ? ' ' + c : '') + '">' + esc(t) + '</span>';
     const flecha = '<span class="paso-fl" aria-hidden="true">→</span>';
@@ -1943,8 +2008,10 @@ self.postMessage({ type: 'ready' });`;
     function pinta() {
       const p = pasos[pos]; if (!p) return;
       let h = '';
-      lineas.forEach((l, i) => { h += '<div class="paso-ln' + (i + 1 === p.l ? ' on' : '') + '"><i>' + (i + 1) + '</i><span>' + esc(l) + '</span></div>'; });
+      const foco = document.activeElement && document.activeElement.classList.contains('paso-ln') ? document.activeElement.dataset.l : '';   // al volver a dibujar se perdería
+      lineas.forEach((l, i) => { h += '<div class="paso-ln' + (i + 1 === p.l ? ' on' : '') + (pasan.has(i + 1) ? ' ir" role="button" tabindex="0" title="Saltar a la próxima vez que pasa por aquí' : '') + '" data-l="' + (i + 1) + '"><i>' + (i + 1) + '</i><span>' + esc(l) + '</span></div>'; });
       $('pasoCod').innerHTML = h;
+      if (foco) { const f = $('pasoCod').querySelector('[data-l="' + foco + '"]'); if (f) f.focus({ preventScroll: true }); }
       const on = $('pasoCod').querySelector('.paso-ln.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
       $('pasoNum').textContent = 'paso ' + (pos + 1) + ' de ' + pasos.length;
       let m = '';
@@ -1961,9 +2028,9 @@ self.postMessage({ type: 'ready' });`;
       if (cajaCam) { const arr = cajaCam.offsetTop - mem.offsetTop, ab = arr + cajaCam.offsetHeight; if (arr < mem.scrollTop) mem.scrollTop = arr - 8; else if (ab > mem.scrollTop + mem.clientHeight) mem.scrollTop = ab - mem.clientHeight + 8; }
       $('pasoCuenta').innerHTML = cuenta(p);
       const veces = pasos.filter((q) => q.l === p.l).length, vez = pasos.slice(0, pos + 1).filter((q) => q.l === p.l).length;
-      $('pasoVuelta').textContent = veces > 1 ? '↻ vuelta ' + vez : '';
+      $('pasoVuelta').textContent = veces > 1 ? '↻ vuelta ' + vez + ' de ' + veces : '';
       $('pasoPant').textContent = p.salidaDespues || '(todavía no se mostró nada)';
-      $('pasoAtr').disabled = pos === 0; $('pasoSig').disabled = pos === pasos.length - 1;
+      $('pasoAtr').disabled = pos === 0; $('pasoSig').disabled = $('pasoFin').disabled = pos === pasos.length - 1;
     }
     function iniciar() {
       parar();
@@ -1995,8 +2062,8 @@ self.postMessage({ type: 'ready' });`;
         if (tardo && !tope) av.push('El programa no terminaba y se detuvo: revisa si algún lazo se repite para siempre.');
         if (tope) av.push('Se muestran solo los primeros ' + TOPE + ' pasos.');
         if (r && r.error) av.push('El programa terminó con un error en la línea ' + (r.line || '?') + '.');
-        $('pasoAviso').textContent = av.length ? av.join(' ') : 'Los datos se toman de «Entrada». Usa Siguiente o Reproducir.';
-        pos = 0; dlg.showModal(); pinta();
+        $('pasoAviso').textContent = av.length ? av.join(' ') : 'Los datos se toman de «Entrada». Usa Siguiente o Reproducir, o toca una línea para saltar hasta ahí.';
+        pasan = new Set(pasos.map((p) => p.l)); pos = 0; dlg.showModal(); pinta();
       });
     }
     $('pasoBtn').addEventListener('click', () => { $('more').open = matchMedia('(min-width: 1100px)').matches; iniciar(); });
@@ -2009,6 +2076,22 @@ self.postMessage({ type: 'ready' });`;
       $('pasoRep').textContent = 'Pausa';
       timer = setInterval(() => { if (pos < pasos.length - 1) { pos++; pinta(); } else parar(); }, 900);
       pinta();
+    });
+    $('pasoFin').addEventListener('click', () => { parar(); pos = pasos.length - 1; pinta(); });
+    // saltar: la próxima vez que el programa pasa por esa línea; si no vuelve a pasar, la primera
+    function saltar(l) {
+      if (!pasan.has(l)) return;
+      parar(); let n = pasos.findIndex((p, i) => i > pos && p.l === l);
+      if (n < 0) n = pasos.findIndex((p) => p.l === l);
+      pos = n; pinta();
+    }
+    $('pasoCod').addEventListener('click', (e) => { const f = e.target.closest('.paso-ln.ir'); if (f) saltar(+f.dataset.l); });
+    dlg.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const f = e.target.closest && e.target.closest('.paso-ln.ir');
+      if (f && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); saltar(+f.dataset.l); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); $('pasoSig').click(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); $('pasoAtr').click(); }
     });
     dlg.addEventListener('close', parar);
   })();
@@ -2185,7 +2268,7 @@ self.postMessage({ type: 'ready' });`;
   });
 
   /* ---------- pasar un programa a otro dispositivo por enlace: los datos van en la parte # y no llegan a ningún servidor ---------- */
-  const MAX_ENLACE = 8000, MAX_ENTRADA_ENLACE = 2000, MAX_HASH = 100000, MAX_DESCOMPRIMIDO = 512 * 1024;
+  const MAX_ENLACE = 8000, MAX_ENTRADA_ENLACE = 2000, MAX_PRUEBAS_ENLACE = 8000, MAX_HASH = 100000, MAX_DESCOMPRIMIDO = 512 * 1024;
   const b64u = (u8) => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = (t) => { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const b = atob(t), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
   async function empaquetar(obj) {
@@ -2209,7 +2292,7 @@ self.postMessage({ type: 'ready' });`;
     else if (s.slice(0, 2) !== 'r.') throw new Error('formato');
     const o = JSON.parse(new TextDecoder().decode(u));
     if (!o || typeof o !== 'object' || typeof o.c !== 'string' || o.c.length > MAX_ENLACE * 4) throw new Error('datos');
-    return { name: nombreLimpio(o.n) || 'Programa recibido', code: o.c.replace(/\r\n?/g, '\n'), input: typeof o.i === 'string' ? o.i.slice(0, MAX_ENTRADA_ENLACE) : '' };
+    return { name: nombreLimpio(o.n) || 'Programa recibido', code: o.c.replace(/\r\n?/g, '\n'), input: typeof o.i === 'string' ? o.i.slice(0, MAX_ENTRADA_ENLACE) : '', tests: pruLimpiar(o.t) };
   }
   $('enlace').addEventListener('click', async () => {
     $('more').open = matchMedia('(min-width: 1100px)').matches; flushSave();
@@ -2218,12 +2301,14 @@ self.postMessage({ type: 'ready' });`;
     let url;
     // la entrada viaja hasta el mismo tope con el que se recibe: una entrada enorme no arma un enlace enorme
     const ent = (cur.input || '').slice(0, MAX_ENTRADA_ENLACE);
-    try { url = location.origin + location.pathname + '#p=' + await empaquetar({ v: 1, n: cur.name, c: cur.code, i: ent }); } catch (e) { toast('No se pudo armar el enlace.'); return; }
+    // las pruebas (entrada y resultado esperado) viajan con el programa si no son demasiadas: sirve para dar un ejercicio con sus casos
+    const pru = pruLimpiar(cur.tests), van = !!pru && JSON.stringify(pru).length <= MAX_PRUEBAS_ENLACE;
+    try { url = location.origin + location.pathname + '#p=' + await empaquetar(Object.assign({ v: 1, n: cur.name, c: cur.code, i: ent }, van ? { t: pru } : {})); } catch (e) { toast('No se pudo armar el enlace.'); return; }
     if (url.length - url.indexOf('#') > MAX_HASH) { toast('El programa es demasiado largo para un enlace. Usa «Guardar .c».'); return; }
     $('enlUrl').value = url;
     $('enlTxt').textContent = 'Abre este enlace en el otro dispositivo para traer «' + cur.name + '». Envíatelo a ti mismo, por ejemplo por WhatsApp.'
       + ((cur.input || '').length > MAX_ENTRADA_ENLACE ? ' La Entrada es muy larga: viajan solo los primeros ' + MAX_ENTRADA_ENLACE + ' caracteres.' : '')
-      + ((cur.tests || []).length ? ' Las pruebas guardadas no viajan en el enlace: para llevarlas usa «Exportar todo» en la lista de programas.' : '');
+      + (van ? ' Lleva también ' + (pru.length === 1 ? 'la prueba guardada.' : 'las ' + pru.length + ' pruebas guardadas.') : pru ? ' Las pruebas guardadas son muchas y no viajan en el enlace: para llevarlas usa «Exportar todo» en la lista de programas.' : '');
     $('enlShare').hidden = !navigator.share;
     $('dEnlace').showModal(); $('enlUrl').select();
   });
@@ -2242,14 +2327,14 @@ self.postMessage({ type: 'ready' });`;
     try {
       recibido = await desempaquetar(m[1]);
       const lineas = recibido.code.split('\n').length;
-      $('recTxt').textContent = '«' + recibido.name + '» (' + lineas + (lineas === 1 ? ' línea' : ' líneas') + '). Revisa que lo esperabas antes de abrirlo.';
+      $('recTxt').textContent = '«' + recibido.name + '» (' + lineas + (lineas === 1 ? ' línea' : ' líneas') + (recibido.tests ? ', con ' + recibido.tests.length + (recibido.tests.length === 1 ? ' prueba' : ' pruebas') : '') + '). Revisa que lo esperabas antes de abrirlo.';
       $('recPrev').textContent = recibido.code.split('\n').slice(0, 15).join('\n') + (lineas > 15 ? '\n…' : '');
       $('dRecibido').showModal(); enlacePend = location.pathname + location.search + '#p=' + m[1];
     } catch (e) { toast('El enlace del programa no se pudo leer. Pide que te lo manden de nuevo.'); }
   }
   $('dRecibido').addEventListener('close', () => { enlacePend = ''; });
   window.addEventListener('hashchange', recibirEnlace);   // el enlace pegado en una pestaña que ya tiene el editor solo cambia lo que va después del #
-  $('recOk').addEventListener('click', () => { if (!recibido) return; newProgram(recibido.name, recibido.code, recibido.input); recibido = null; $('dRecibido').close(); if (guardadoOk) toast('Programa abierto.'); else avisoSinEspacio(); });
+  $('recOk').addEventListener('click', () => { if (!recibido) return; const np = newProgram(recibido.name, recibido.code, recibido.input); if (recibido.tests) { np.tests = recibido.tests; persist(); } recibido = null; $('dRecibido').close(); if (guardadoOk) toast('Programa abierto.'); else avisoSinEspacio(); });
 
   /* ---------- exportar e importar todos los programas (.json) ---------- */
   const EXP_APP = 'editor-c', MAX_PROGS = 1000, MAX_FILE = 25e6;
