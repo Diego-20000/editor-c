@@ -173,7 +173,7 @@
               if (prof > 0) includes.avisos.push({ line, kb: 'PRE-041', msg: 'el #include va al principio del programa, afuera de las funciones: aquí adentro rompe el programa' });
               else if (hm && own(HDR_FUNCS, hm[1])) { const usada = out.find((q) => q.t === 'id' && HDR_FUNCS[hm[1]].indexOf(q.v) >= 0); if (usada) includes.avisos.push({ line, kb: 'PRE-042', msg: "usas " + usada.v + " antes de este #include: los #include van todos al principio, antes de usar sus funciones" }); }
             }
-            if (/^(<[^>\s]+>|"[^"]+")$/.test(arg)) includes.push(arg); else includes.avisos.push({ line, kb: /;\s*$/.test(arg) ? 'PRE-018' : 'PRE-014', msg: 'el #include está mal escrito: tiene que ser #include <stdio.h> (con < y >) o #include "archivo.h"' }); }
+            if (/^(<[^>\s]+>|"[^"]+")$/.test(arg)) { includes.push(arg); (includes.lineas = includes.lineas || []).push(line); } else includes.avisos.push({ line, kb: /;\s*$/.test(arg) ? 'PRE-018' : 'PRE-014', msg: 'el #include está mal escrito: tiene que ser #include <stdio.h> (con < y >) o #include "archivo.h"' }); }
           else if (dir === 'pragma' || dir === 'line' || dir === 'warning') { /* se ignora */ }
           else if (dir === 'error') throw new CErr('#error: ' + arg, line);
           else if (dir === 'define') {
@@ -363,7 +363,7 @@
     expect(v, cx) {
       if (this.isOp(v)) return this.next();
       const t = this.peek(), pv = this.t[this.p - 1] || t;
-      const line = (v === ';' || v === ')' || v === ']') && t.line > this.prevLine() ? this.prevLine() : t.line;
+      const line = (v === ';' || v === ')' || v === ']' || v === ':') && t.line > this.prevLine() ? this.prevLine() : t.line;
       const found = t.t === 'eof' ? 'el final del archivo' : "'" + t.v + "'";
       if (t.t === 'id' && (t.v === 'and' || t.v === 'or' || t.v === 'not')) throw new CErr("en C la \"y\" lógica es '&&', la \"o\" es '||' y el \"no\" es '!' (no se escribe '" + t.v + "')", t.line, 'OPE-039');
       if (v === ';' && t.t === 'id' && (t.v === 'then' || t.v === 'endif' || t.v === 'end')) throw new CErr("'" + t.v + "' no existe en C: el cuerpo del if va entre llaves { }", t.line, t.v === 'then' ? 'SIN-015' : undefined);
@@ -455,7 +455,11 @@
         else if (v === 'const') this.sawConst = true;
         else if (v === 'register' || v === 'volatile' || v === 'auto') { /* se ignoran */ }
         else if (v === 'signed') { /* ignorar */ }
-        else base = v;
+        else {
+          if (base) throw new CErr("hay dos tipos seguidos ('" + base + "' y '" + v + "'): una variable tiene un solo tipo", this.prevLine());
+          if (v === 'bool' && !this.lineaBool) this.lineaBool = this.prevLine();
+          base = v;
+        }
       }
       if (!seen) return null;
       if (base === 'time_t' || base === 'clock_t') return 'long';
@@ -503,6 +507,8 @@
       }
       if (this.mainSinTipo) items.mainSinTipo = this.mainSinTipo;
       if (this.soft) items.softErrors = this.soft;
+      if (this.lineaBool) items.lineaBool = this.lineaBool;
+      if (this.protos) items.unshift(...this.protos);
       return items;
     }
     funcRest(ret, nameTok, line) {
@@ -513,14 +519,14 @@
         for (;;) {
           const pt = this.typeSpec();
           if (!pt || pt === 'void') throw new CErr('parámetro mal escrito: se esperaba un tipo (int, float, ...)', this.peek().line, 'FUN-035');
-          let pdims = 0, ptrLine = 0;
+          let pdims = 0, ptrLine = 0; const esPunt = this.isOp('*');
           if (this.isOp('*')) {
             if (pt === 'char' || pt === 'uchar') { this.next(); pdims = 1; if (this.isOp('*')) { this.next(); pdims = 2; if (this.isOp('*')) throw new CErr('tres niveles de punteros no están soportados en este editor', this.peek().line); } }
             else { ptrLine = this.peek().line; while (this.isOp('*')) this.next(); }
           }
           const pn = (this.isOp(',') || this.isOp(')') || this.isOp('[')) ? { v: null, line: this.peek().line } : this.ident();
           while (this.accept('[')) { if (!this.isOp(']')) this.assign(); this.expect(']', { k: 'dim' }); pdims++; }
-          params.push({ name: pn.v, type: pt, line: pn.line, array: pdims > 0, dims: pdims, ptr: ptrLine });
+          params.push({ name: pn.v, type: pt, line: pn.line, array: pdims > 0, dims: pdims, ptr: ptrLine, punt: esPunt });
           if (!this.accept(',')) break;
         }
       }
@@ -587,6 +593,13 @@
       this.checkUnsupported();
       if (this.isOp('{')) return this.block();
       if (this.isOp(';')) { this.next(); return { k: 'empty', line }; }
+      if (this.isTypeStart()) {   // prototipo escrito adentro de una función: C lo acepta y vale para ese bloque
+        let q = 0; while (this.isTypeStart(q)) q++;
+        if (this.peek(q).t === 'id' && this.isOp('(', q + 1) && (this.isTypeStart(q + 2) || this.isOp(')', q + 2))) {
+          let p = q + 2, niv = 1; while (niv && this.peek(p).t !== 'eof') { if (this.isOp('(', p)) niv++; else if (this.isOp(')', p)) niv--; p++; }
+          if (this.isOp(';', p)) { const ret = this.typeSpec(), nt = this.ident(); (this.protos = this.protos || []).push(this.funcRest(ret, nt, line)); return { k: 'empty', line, proto: true }; }
+        }
+      }
       if (this.isTypeStart()) { const type = this.typeSpec(); const st = this.sawStatic, cn = this.sawConst; const d = this.declRest(type, line); d.static = st; d.const = cn; return d; }
       if (t.t === 'id' && (t.v === 'elseif' || t.v === 'elif') && this.isOp('(', 1)) throw new CErr("'" + t.v + "' no existe en C: se escribe 'else if (condición)'", line, 'CTL-042');
       if (t.t === 'id' && !RESERVED.has(t.v) && !TYPE_KW.has(t.v) && this.isOp(':', 1) && this.peek(2).t !== 'eof') throw new CErr("goto y las etiquetas ('" + t.v + ":') todavía no están soportados en este editor. Usa un while o un for para repetir", line, 'NOS-017');
@@ -811,7 +824,7 @@
       this.scopes = [new Map()];
       this.cur = null;
       this.seenW = new Set(); this.protoMal = new Set();
-      this.hoisted = []; this.sid = 0;
+      this.hoisted = []; this.sid = 0; this.ptrSinTexto = [];
       this.loopStack = []; this.ntemp = 0; this.fnHoist = []; this.assignLog = []; this.curLine = 1; this.loopDepth = 0; this.switchDepth = 0; this.undeclared = new Set(); this.inSC = 0;
       this.incl = new Set((this.opts.includes || []).map((h) => h.replace(/^[<"]|[>"]$/g, '')));
     }
@@ -874,18 +887,26 @@
       return null;
     }
 
+    faltaStdbool(line) {
+      if (this.incl.has('stdbool.h') || this.undeclared.has('inc|stdbool.h')) return;
+      this.undeclared.add('inc|stdbool.h');
+      this.err('usas bool, true o false pero falta #include <stdbool.h> al principio del programa', line);
+    }
     checkIncludes() {
       for (const a of ((this.opts.includes && this.opts.includes.avisos) || [])) this.warn(a.msg, a.line, a.kb);
       const ok = ['stdio.h', 'math.h', 'stdlib.h', 'string.h', 'ctype.h', 'time.h', 'limits.h', 'stdbool.h', 'conio.h', 'float.h', 'stdint.h', 'stddef.h', 'assert.h', 'errno.h', 'locale.h', 'stdarg.h', 'inttypes.h', 'signal.h'];
-      for (const h of (this.opts.includes || [])) {
+      (this.opts.includes || []).forEach((h, ih) => {
+        const lin = (this.opts.includes.lineas || [])[ih] || 1;
         const nm = h.replace(/^[<"]|[>"]$/g, '');
-        if (nm === 'conio.h') this.warn("<conio.h> solo existe en Windows (Code::Blocks): en Programiz y OnlineGDB no compila. Para esperar una tecla usa getchar() o scanf", 1, 'PRE-037', 'POR-003');
+        if (nm === 'conio.h') this.warn("<conio.h> solo existe en Windows (Code::Blocks): en Programiz y OnlineGDB no compila. Para esperar una tecla usa getchar() o scanf", lin, 'PRE-037', 'POR-003');
         else if (ok.indexOf(nm) < 0) {
           const sg = nm === 'studio.h' || nm === 'stdoi.h' || nm === 'stido.h' || nm === 'stdio' ? 'stdio.h' : (nm === 'maths.h' || nm === 'math' ? 'math.h' : null);
           const KBH = { 'studio.h': 'PRE-012', stdio: 'PRE-013', 'STDIO.H': 'PRE-017', 'stdafx.h': 'POR-024', 'windows.h': 'POR-017', 'dos.h': 'POR-019' };
-          this.warn('no se conoce el archivo cabecera <' + nm + '>' + (sg ? ': ¿quisiste escribir <' + sg + '>?' : ''), 1, own(KBH, nm) ? KBH[nm] : undefined);
+          // las que existen en Linux o en Windows (Code::Blocks) quedan en aviso; cualquier otra no existe y el programa no compila
+          const existe = /^(windows|dos|graphics|unistd|wchar|wctype|complex|fenv|setjmp|iso646|tgmath|malloc|strings|stdalign|stdnoreturn|uchar|pthread|fcntl|getopt|alloca|process|io|direct|memory|values|curses|ncurses)\.h$|^sys\//.test(nm);
+          (existe ? this.warn : this.err).call(this, 'no se conoce el archivo cabecera <' + nm + '>' + (sg ? ': ¿quisiste escribir <' + sg + '>?' : ''), lin, own(KBH, nm) ? KBH[nm] : undefined);
         }
-      }
+      });
     }
     // antes de generar: dónde se declara cada variable (para explicar por qué «no está declarada») y qué variables se leen con scanf
     prePass() {
@@ -915,6 +936,7 @@
     run() {
       this.prePass();
       this.checkIncludes();
+      if (this.items.lineaBool) this.faltaStdbool(this.items.lineaBool);
       // 1) firmas de funciones
       for (const it of this.items) {
         if (it.k === 'func' || it.k === 'proto') {
@@ -930,6 +952,7 @@
           if (!prev || it.k === 'func') this.funcs.set(it.name, { name: it.name, ret: it.ret, params: it.params, node: it.k === 'func' ? it : (prev && prev.node), hasProto: it.k === 'proto' || !!(prev && prev.hasProto), unspec: !!it.unspec || !!(prev && prev.unspec), line: it.line, async: false, calls: new Set(), reads: false });
         }
       }
+      for (const it of this.items) if (it.k === 'decl') for (const v of it.vars) if (this.funcs.has(v.name)) this.err("'" + v.name + "' es el nombre de una función y también el de una variable global: usa nombres distintos", v.line);
       if (!this.funcs.has('main')) this.err("no hay función main(): el programa empieza en 'main() { ... }'", 1);
       else {
         const mf = this.funcs.get('main');
@@ -946,7 +969,7 @@
       while (ch) { ch = false; for (const f of this.funcs.values()) if (!f.async) for (const c of f.calls) { const g = this.funcs.get(c); if (g && g.async) { f.async = true; ch = true; break; } } }
       if (this.opts.yieldLoops) for (const f of this.funcs.values()) f.async = true;
       // 3) código
-      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,tr:$rt.tr,fila:$rt.fila,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
+      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,tr:$rt.tr,fila:$rt.fila,lit:$rt.lit,wr:$rt.wr,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
       for (const it of this.items) if (it.k === 'decl') out.push(this.declCode(it, true));
       const fcs = [];
       for (const it of this.items) if (it.k === 'func') fcs.push(this.funcCode(it));
@@ -972,7 +995,7 @@
       this.cur = info; this.ntemp = 0; this.fnHoist = []; this.scanfPend = false;
       this.push();
       const ps = [];
-      for (const p of f.params) { this.declare(p.name, p.array ? { type: p.type, js: 'v_' + p.name, assigned: true, array: true, ndims: p.dims, param: true } : { type: p.type, js: 'v_' + p.name, assigned: true, scalar: true, param: true }, p.line); ps.push('v_' + p.name); }
+      for (const p of f.params) { this.declare(p.name, p.array ? { type: p.type, js: 'v_' + p.name, assigned: true, array: true, ndims: p.dims, param: true, punt: p.punt } : { type: p.type, js: 'v_' + p.name, assigned: true, scalar: true, param: true }, p.line); ps.push('v_' + p.name); }
       const body = this.stmtList(f.body.body);
       const trazaFin = this.opts.trace && f.name === 'main' ? '\n' + this.trazaTr(0) + ';' : '';   // estado final del programa
       this.pop();
@@ -1115,7 +1138,7 @@
             } else {
               let c1 = this.stmt(it);
               if (it.k === 'decl') c1 = c1.replace(/^let (v_[\w$]+)=(.*);$/gm, (_, v, ini) => {   // en C la variable existe en todo el switch, aunque se salte a otro case
-                const dm = /,(\[[^\[\]]*\]),(0n?),(\d+)\)$/.exec(ini), mk = ini.startsWith('$.mk(') || ini.startsWith('$.cstr(');
+                const dm = /,(\[[^\[\]]*\]),(0n?),(\d+)\)$/.exec(ini), mk = ini.startsWith('$.mk(') || ini.startsWith('$.cstr(') || ini.startsWith('$.lit(');
                 arriba += 'let ' + v + '=' + (mk ? ini : dm ? '$.mk(' + dm[1] + ',' + dm[2] + ',' + dm[3] + ')' : /^BigInt|\dn$/.test(ini) || BIG.has(it.type) ? '0n' : '0') + ';\n';
                 return mk && ini.startsWith('$.mk(') ? '' : v + '=' + ini + ';';
               });
@@ -1226,6 +1249,24 @@
     }
 
     // comparación de decimales con ==: ¿suma de decimales?, ¿acumulador de un lazo?, ¿variable contra un literal?
+    // while (X != 0) o X == 999: si X solo se lee con scanf y el número se guarda exacto, la comparación no falla nunca (es el corte por centinela)
+    comparaExacto(ln, rn) {
+      if (!this.cur || !this.cur.node) return false;
+      const lit = (n) => { const v = numVal(n); return v !== null && Math.fround(v) === v; };
+      const leida = (n) => {
+        if (n.k !== 'id' || this.globalNames.has(n.name)) return false;
+        const inf = this.lookup(n.name); if (!inf || !inf.scalar || inf.param) return false;
+        let bien = false, mal = false;
+        this.walk(this.cur.node.body, (x) => {
+          if (x.k === 'call' && x.name === 'scanf' && x.args.some((a) => a.k === 'addr' && a.e.k === 'id' && a.e.name === n.name)) bien = true;
+          if (x.k === 'assign' && x.l.k === 'id' && x.l.name === n.name && !(x.op === '=' && lit(x.r))) mal = true;
+          if (x.k === 'incdec' && x.e.k === 'id' && x.e.name === n.name) mal = true;
+          if (x.k === 'decl') for (const v of x.vars) if (v.name === n.name && v.init && !lit(v.init)) mal = true;
+        });
+        return bien && !mal;
+      };
+      return (leida(ln) && lit(rn)) || (leida(rn) && lit(ln)) || (leida(ln) && leida(rn) && this.lookup(ln.name).type === this.lookup(rn.name).type);
+    }
     kbFloatCmp(ln, rn) {
       const [v, o] = ln.k === 'bin' ? [ln, rn] : rn.k === 'bin' ? [rn, ln] : [ln.k === 'id' ? ln : rn, ln.k === 'id' ? rn : ln];
       if (v.k === 'bin') return 'TIP-017';
@@ -1249,7 +1290,12 @@
         if (v.ptr && !v.dims.length) {
           const alias = v.init && v.init.k === 'id' ? this.lookup(v.init.name) : null;
           let cod = null;
-          if (v.init && v.init.k === 'str') cod = '$.cstr(' + JSON.stringify(v.init.v) + ')';
+          if (!v.init && d.type === 'char') {   // char *s;  y más abajo  s = "texto";  si nunca se le asigna un texto, el error se da al final
+            this.declare(v.name, { type: 'char', js, array: true, ndims: 1, assigned: true, ptrStr: true }, v.line);
+            this.ptrSinTexto.push({ info: this.lookup(v.name), line: v.line });
+            parts.push('let ' + js + '=[0];'); continue;
+          }
+          if (v.init && v.init.k === 'str') cod = '$.lit(' + JSON.stringify(v.init.v) + ')';
           else if (alias && alias.array && alias.type === 'char' && alias.ndims === 1) cod = alias.js;
           if (cod === null) { this.err('los punteros todavía no están soportados: char * solo se puede usar con un texto entre comillas (char *nombre = "texto";) o con un arreglo de char', v.line); this.declare(v.name, { type: 'char', js, array: true, ndims: 1, assigned: true }, v.line); parts.push('let ' + js + '=[0];'); continue; }
           this.declare(v.name, { type: 'char', js, array: true, ndims: 1, assigned: true, ptrStr: true }, v.line);
@@ -1261,7 +1307,7 @@
           if (!it || !it.every((x) => x.k === 'str')) { this.err('un arreglo de char * se inicializa con textos entre comillas: char *nombres[] = {"ana", "luis"};', v.line); this.declare(v.name, { type: 'char', js, array: true, ndims: 2, assigned: true, rowsVar: true }, v.line); parts.push('let ' + js + '=[[0]];'); continue; }
           let n0 = it.length;
           if (v.dims[0]) { const r0 = this.expr(v.dims[0]); try { n0 = Function('return ' + this.val(r0))(); } catch (x) { n0 = it.length; } }
-          const filas = it.map((x) => '$.cstr(' + JSON.stringify(x.v) + ')'); for (let q = it.length; q < n0; q++) filas.push('[0]');
+          const filas = it.map((x) => '$.lit(' + JSON.stringify(x.v) + ')'); for (let q = it.length; q < n0; q++) filas.push('[0]');
           this.declare(v.name, { type: 'char', js, array: true, ndims: 2, assigned: true, rowsVar: true, ptrStr: true }, v.line);
           parts.push('let ' + js + '=[' + filas.join(',') + '];');
           continue;
@@ -1451,7 +1497,7 @@
       throw new Error('expr ' + n.k);
     }
     idRead(n) {
-      if (own(CONSTS, n.name) && !this.lookup(n.name)) { this.needIncludeConst(n.name, n.line); const c = CONSTS[n.name]; return { c: typeof c[0] === 'bigint' ? '(' + c[0] + 'n)' : (c[0] !== c[0] ? '$.NANP' : String(c[0])), t: c[1] }; }
+      if (own(CONSTS, n.name) && !this.lookup(n.name)) { if (n.name === 'true' || n.name === 'false') this.faltaStdbool(n.line); this.needIncludeConst(n.name, n.line); const c = CONSTS[n.name]; return { c: typeof c[0] === 'bigint' ? '(' + c[0] + 'n)' : (c[0] !== c[0] ? '$.NANP' : String(c[0])), t: c[1] }; }
       const info = this.lookup(n.name);
       if (!info) {
         if (this.funcs.has(n.name)) { this.err("'" + n.name + "' es una función: faltan los paréntesis para llamarla", n.line); return { c: '0', t: 'int' }; }
@@ -1524,8 +1570,9 @@
         if (idxs.length !== info.ndims) { const coma = idxs.length === 1 && idxs[0].k === 'comma'; this.err(coma ? "una matriz se indexa con un corchete por dimensión: M[I][J], no M[I, J]" : "'" + b.name + "' tiene " + info.ndims + ' dimensión(es) y se usó con ' + idxs.length, b.line, coma ? 'ARR-017' : undefined); return { c: '0', t: 'int', bad: true }; }
         let code = info.js;
         let lenBase = info.js;
+        const fijo = forWrite && info.type === 'char' && info.ndims === 1 && (info.ptrStr || info.param);   // puede ser un texto escrito en el programa: no se puede modificar
         if (useTemps && idxs.some((ix) => this.hasSideEffect(ix))) {
-          const id = ++this.ntemp; let cont = info.js, lb = info.js;
+          const id = ++this.ntemp; let cont = fijo ? '$.wr(' + info.js + ',' + n.line + ')' : info.js, lb = info.js;
           idxs.forEach((ix, k) => {
             const r = this.expr(ix);
             if (!INTLIKE.has(r.t)) this.err('el índice de un arreglo debe ser un entero', ix.line || n.line, 'ARR-027');
@@ -1540,6 +1587,7 @@
           code += '[$.ix(' + this.val(r) + ',' + (info.rowsVar && k > 0 ? code : lenBase) + '.length,' + n.line + ')]';
           lenBase += '[0]';
         });
+        if (fijo) code = '$.wr(' + info.js + ',' + n.line + ')' + code.slice(info.js.length);
         return { c: code, t: info.type, info, arrayElem: true };
       }
       if (n.k === 'num' && n.mac) this.err(this.enScanf ? "'" + n.mac + "' es una constante #define, no una variable: no hay dónde guardar el dato. Declara una variable" : "'" + n.mac + "' es un valor que se copia (#define), no una variable: no se le puede asignar otro valor", n.line, this.enScanf ? 'PRE-029' : 'PRE-028');
@@ -1598,7 +1646,7 @@
         if (op === '==' || op === '!=') {
           const entero = (x) => x.k === 'num' && Number.isInteger(x.v);
           const hayFloat = (FLOATLIKE.has(a.t) && !entero(rn)) || (FLOATLIKE.has(b.t) && !entero(ln));
-          if (hayFloat) this.warn("comparar un decimal con '" + op + "' puede fallar por redondeo (por ejemplo 0.1 no se guarda exacto): conviene comparar con '<' o '>'", line, this.kbFloatCmp(ln, rn));
+          if (hayFloat && !this.comparaExacto(ln, rn)) this.warn("comparar un decimal con '" + op + "' puede fallar por redondeo (por ejemplo 0.1 no se guarda exacto): conviene comparar con '<' o '>'", line, this.kbFloatCmp(ln, rn));
         }
         const ct = arith(a.t, b.t);
         const ua = av, ub = bv;
@@ -1632,7 +1680,15 @@
       throw new Error('bin ' + op);
     }
     assignOp(n) {
-      if (n.op === '=' && n.l.k === 'id') { const inf = this.lookup(n.l.name); if (inf && inf.array) { this.err(inf.type === 'char' ? "a un arreglo de char no se le asigna un texto con '=': para copiar usa strcpy(" + n.l.name + ', "texto");' : "a un arreglo no se le asigna con '=': hay que asignar posición por posición, " + n.l.name + '[i] = valor;', n.line, inf.type === 'char' ? 'ARR-039' : 'ARR-022'); if (!(n.r.k === 'id' && this.lookup(n.r.name) && this.lookup(n.r.name).array)) this.expr(n.r); return { c: '0', t: 'int' }; } }
+      if (n.op === '=' && n.l.k === 'id') { const inf = this.lookup(n.l.name); if (inf && inf.array) {
+        if (inf.ndims === 1 && inf.type === 'char' && (inf.ptrStr || inf.punt)) {   // char *s; s = "texto";  o  s = otro arreglo: en C cambia a dónde apunta
+          const ot = n.r.k === 'id' ? this.lookup(n.r.name) : null;
+          if (n.r.k === 'str' || (ot && ot.array && ot.type === 'char' && ot.ndims === 1)) inf.conTexto = true;
+          if (n.r.k === 'str') return { c: '(' + inf.js + '=$.lit(' + JSON.stringify(n.r.v) + '),0)', t: 'int' };
+          if (ot && ot.array && ot.type === 'char' && ot.ndims === 1) return { c: '(' + inf.js + '=' + ot.js + ',0)', t: 'int' };
+        }
+        if (inf.ndims === 1 && inf.ptrStr) { inf.conTexto = true; this.err('los punteros todavía no están soportados: a un char * solo se le puede asignar un texto entre comillas o un arreglo de char', n.line); return { c: '0', t: 'int' }; }
+        this.err(inf.type === 'char' ? "a un arreglo de char no se le asigna un texto con '=': para copiar usa strcpy(" + n.l.name + ', "texto");' : "a un arreglo no se le asigna con '=': hay que asignar posición por posición, " + n.l.name + '[i] = valor;', n.line, inf.type === 'char' ? 'ARR-039' : 'ARR-022'); if (!(n.r.k === 'id' && this.lookup(n.r.name) && this.lookup(n.r.name).array)) this.expr(n.r); return { c: '0', t: 'int' }; } }
       const lv = this.lvalue(n.l, true, true);
       this.checkConst(lv, this.rootName(n.l), n.line);
       let valueCode;
@@ -1813,7 +1869,7 @@
       const a = args.map((x, i) => {
         const p = f.params[i];
         if (p.array && (p.type === 'char' || p.type === 'uchar') && p.dims === 1) {
-          if (x.k === 'str') return '$.cstr(' + JSON.stringify(x.v) + ')';
+          if (x.k === 'str') return '$.lit(' + JSON.stringify(x.v) + ')';
           const cx = this.charArr(x);
           if (cx) return cx.c;
         }
@@ -1840,9 +1896,10 @@
       return { c: hc.pre ? '(' + hc.pre + cc + ')' : cc, t: f.ret };
     }
 
-    parseFmt(fmt) {
+    parseFmt(fmt, conN) {
       const specs = [];
       const re = /%([-+ #0]*)(\*|\d+)?(?:\.(\*|\d*))?(hh|h|ll|l|L|z|j|t)?([diouxXfFeEgGcsp%]|\[\^?\]?[^\]]*\])/g;
+      if (conN) fmt = fmt.replace(/%(hh|h|ll|l)?n/g, '%$1d');   // en scanf, %n también guarda en una variable
       let m;
       while ((m = re.exec(fmt))) if (m[5] !== '%') specs.push({ w: m[2], p: m[3], len: m[4] || '', conv: m[5] });
       return specs;
@@ -1908,11 +1965,11 @@
       const args = n.args;
       if (!args.length || args[0].k !== 'str') { this.err('scanf necesita un texto entre comillas como primer argumento' + (args.length && args[0].k === 'bin' && args[0].l.k === 'str' ? ': falta la coma entre el formato y la variable' : ''), n.line, args.length && args[0].k === 'bin' && args[0].op === '&' && args[0].l.k === 'str' ? 'SCN-026' : undefined); return { c: '0', t: 'int' }; }
       const fmt = args[0].v;
-      const specs = this.parseFmt(fmt).filter((s) => !/\*/.test(s.w || ''));
+      const specs = this.parseFmt(fmt, true).filter((s) => !/\*/.test(s.w || ''));
       const refs = [], types = [], pres = [];
       const rest = args.slice(1);
       if (/%[-+ #0]*\d*\.\d+[a-zA-Z]/.test(fmt)) this.warn("scanf no usa precisión como '%5.2f': al leer, el % solo lleva el tipo (y a lo sumo un ancho)", n.line, 'SCN-029');
-      const sobra = fmt.replace(/%[-+ #0]*(\*|\d+)?(\.\d+)?(hh|h|ll|l|L|z|j|t)?([diouxXfFeEgGcsp%]|\[\^?\]?[^\]]*\])/g, '');
+      const sobra = fmt.replace(/%[-+ #0]*(\*|\d+)?(\.\d+)?(hh|h|ll|l|L|z|j|t)?([diouxXfFeEgGcspn%]|\[\^?\]?[^\]]*\])/g, '');
       if (/[A-Za-z]/.test(sobra)) this.warn('el texto del scanf tiene letras que no son de lectura (' + JSON.stringify(sobra.trim()).slice(1, -1) + '): scanf solo lleva los % del dato; el mensaje para el usuario va en un printf aparte', n.line, 'SCN-014');
       else if (/\n\s*$/.test(fmt)) this.warn("no pongas '\\n' al final del scanf: hace que el programa espere un Enter de más", n.line, 'SCN-013');
       if (rest.length < specs.length) this.err('scanf pide leer ' + specs.length + ' valor(es) (hay ' + specs.length + " '%') pero solo tiene " + rest.length + " variable(s): falta una variable con '&' (por ejemplo scanf(\"%d %d\", &a, &b);)", n.line, rest.length === 0 ? 'SCN-033' : 'SCN-015');
@@ -1925,6 +1982,10 @@
           if (ca && a.k === 'addr' && specs[k].conv === 's') this.warn("scanf(\"%s\", &" + (a.e.k === 'id' ? a.e.name : 'texto') + "): el nombre de un arreglo ya es su dirección, va sin &", n.line, 'ARR-034');
           if (!ca) { this.err("a '%" + (specs[k].conv === 's' ? 's' : specs[k].conv) + "' le corresponde un arreglo de char (por ejemplo char nombre[30]; scanf(\"%s\", nombre);)", n.line, 'ARR-035'); return; }
           refs.push('[()=>' + ca.c + ']'); types.push('"str"'); return;
+        }
+        if (specs[k] && specs[k].conv === 'c' && +specs[k].w > 1) {   // %3c guarda 3 letras en un arreglo, sin el \\0 del final
+          const ca = this.charArr(a.k === 'addr' && a.e.k !== 'idx' ? a.e : a);
+          if (ca) { refs.push('[()=>' + ca.c + ']'); types.push('"chars"'); return; }
         }
         if (a.k === 'id' && this.lookup(a.name) && this.lookup(a.name).array && this.lookup(a.name).ndims === 1 && !this.lookup(a.name).ptrStr && !(specs[k] && specs[k].conv === 'c' && +specs[k].w > 1)) a = { k: 'addr', line: n.line, e: { k: 'idx', base: a, i: { k: 'num', v: 0, kind: 'int', line: n.line }, line: n.line } };   // el nombre de un arreglo es la dirección de su primer lugar
         if (a.k !== 'addr') {
@@ -2842,6 +2903,7 @@
       toksRef = toks;
       const g = new Gen(items, Object.assign({}, opts, { includes, defines }));
       const js = g.run();
+      for (const p of g.ptrSinTexto) if (!p.info.conTexto) g.errors.push({ line: p.line, msg: 'los punteros todavía no están soportados: char * solo se puede usar con un texto entre comillas (char *nombre = "texto";) o con un arreglo de char' });
       for (const e of (items.softErrors || [])) { const x = { line: e.line, msg: e.msg }; if (e.kb) x.kb = e.kb; g.errors.push(x); }
       g.errors.sort((a, b) => a.line - b.line);
       g.warnings.sort((a, b) => a.line - b.line);

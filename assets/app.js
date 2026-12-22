@@ -1298,8 +1298,11 @@
   }
 })();
 const CAP = ${CAP};
-let pend = '', sent = 0, resolver = null, capped = false;
-function flush() { if (pend) { self.postMessage({ type: 'out', s: pend }); pend = ''; } }
+let pend = '', sent = 0, resolver = null, capped = false, envios = 0, tEnvio = 0;
+function flush() { if (pend) { self.postMessage({ type: 'out', s: pend }); pend = ''; envios++; tEnvio = performance.now(); } }
+// Como en una terminal, cada renglón terminado se ve enseguida: si después viene un lazo infinito, lo escrito antes ya está en la consola.
+// Con mucha salida se junta de a tramos para no ahogar la página.
+function tocaEnviar(s) { return pend.length > 2048 || (s.indexOf('\\n') >= 0 && (envios < 500 || performance.now() - tEnvio > 40)); }
 self.onmessage = async (ev) => {
   const m = ev.data;
   if (m.type === 'run') {
@@ -1314,7 +1317,7 @@ self.onmessage = async (ev) => {
         if (capped) return;
         const room = CAP - sent;
         if (s.length > room) { pend += s.slice(0, Math.max(0, room)); sent = CAP; capped = true; flush(); self.postMessage({ type: 'cap' }); throw new CRT.ExitSignal(-999); }
-        sent += s.length; pend += s; if (pend.length > 2048) flush();
+        sent += s.length; pend += s; if (tocaEnviar(s)) flush();
       },
       readLine() { flush(); self.postMessage({ type: 'need' }); return new Promise((r) => { resolver = r; }); }
     };
@@ -2174,12 +2177,13 @@ self.postMessage({ type: 'ready' });`;
   /* ---------- atajos globales ---------- */
   document.addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-    if ((mod && e.key === 'Enter') || e.key === 'F5') { e.preventDefault(); run(); return; }
+    const conDialogo = !!document.querySelector('dialog[open]');
+    if ((mod && e.key === 'Enter') || e.key === 'F5') { e.preventDefault(); if (!conDialogo) { if (ta.readOnly) setLectura(false); run(); } return; }   // con una ventana abierta no se ejecuta por detrás; en modo lectura se sale para que se vea la consola
+    if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); if (!conDialogo) save(); return; }   // desde cualquier lado: si no, el navegador ofrece guardar la página web
     const inEditor = document.activeElement === ta || $('find').contains(document.activeElement);
-    if (mod && !e.shiftKey && !e.altKey && inEditor) {
+    if (mod && !e.shiftKey && !e.altKey && inEditor && !ta.readOnly) {   // en modo lectura no hay barra de búsqueda: Ctrl+F queda para el buscador del navegador
       if (k === 'f') { e.preventDefault(); findOpen(false); }
       else if (k === 'h') { e.preventDefault(); findOpen(true); }
-      else if (k === 's') { e.preventDefault(); save(); }
     }
   });
 
@@ -2220,7 +2224,9 @@ self.postMessage({ type: 'ready' });`;
     try { url = location.origin + location.pathname + '#p=' + await empaquetar({ v: 1, n: cur.name, c: cur.code, i: ent }); } catch (e) { toast('No se pudo armar el enlace.'); return; }
     if (url.length - url.indexOf('#') > MAX_HASH) { toast('El programa es demasiado largo para un enlace. Usa «Guardar .c».'); return; }
     $('enlUrl').value = url;
-    $('enlTxt').textContent = 'Abre este enlace en el otro dispositivo para traer «' + cur.name + '». Envíatelo a ti mismo, por ejemplo por WhatsApp.';
+    $('enlTxt').textContent = 'Abre este enlace en el otro dispositivo para traer «' + cur.name + '». Envíatelo a ti mismo, por ejemplo por WhatsApp.'
+      + ((cur.input || '').length > MAX_ENTRADA_ENLACE ? ' La Entrada es muy larga: viajan solo los primeros ' + MAX_ENTRADA_ENLACE + ' caracteres.' : '')
+      + ((cur.tests || []).length ? ' Las pruebas guardadas no viajan en el enlace: para llevarlas usa «Exportar todo» en la lista de programas.' : '');
     $('enlShare').hidden = !navigator.share;
     $('dEnlace').showModal(); $('enlUrl').select();
   });

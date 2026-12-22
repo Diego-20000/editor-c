@@ -249,7 +249,9 @@
     for (let i = 0; i < n && i < b.length; i++) a[i] = sb(b[i]);
     return a;
   }
+  const FIJO = 'ese texto está escrito entre comillas en el programa y no se puede modificar: en C el programa se corta aquí. Para poder cambiarlo, decláralo con corchetes: char texto[] = "...";';
   function escribir(dst, bytes, conCero, que, line) { // copia bytes (y un 0) a dst, controlando que entren
+    if (dst.fijo) throw new CRuntimeError(FIJO, line);
     const need = bytes.length + (conCero ? 1 : 0);
     if (need > dst.length) throw new CRuntimeError(que + ' necesita ' + need + ' posiciones pero el arreglo tiene ' + dst.length + ' (en C esto sobrescribe la memoria de otras variables)', line);
     for (let i = 0; i < bytes.length; i++) dst[i] = sb(bytes[i]);
@@ -261,12 +263,13 @@
   function createRuntime(io) {
     // io.write(s)  io.readLine() -> Promise<string|null>   (null = fin de entrada)
     outDec = DEC ? new TextDecoder() : null;
-    let buf = '', pos = 0, eof = false;
+    let buf = '', pos = 0, eof = false, yaLeido = 0;   // yaLeido: bytes consumidos que ya no están en buf (para %n)
 
     async function fill() {
       if (eof) return false;
       const line = await io.readLine();
       if (line === null || line === undefined) { eof = true; return false; }
+      yaLeido += pos;
       buf = buf.slice(pos) + aBin(line + '\n');   // la línea tipeada pasa a bytes UTF-8 una sola vez
       pos = 0;
       return true;
@@ -320,11 +323,16 @@
       if (m[3]) v *= Math.pow(2, parseInt(m[3], 10));
       return neg ? -v : v;
     }
+    function wrChars(dst, i, c, line) {
+      if (dst.fijo) throw new CRuntimeError(FIJO, line);
+      if (i >= dst.length) throw new CRuntimeError('scanf("%c") con ancho guarda más letras que las ' + dst.length + ' posiciones del arreglo (en C esto sobrescribe la memoria de otras variables)', line);
+      dst[i] = sb(c);
+    }
     async function scanf(fmt, refs, types, line) {
       fmt = aBin(fmt);   // el formato también son bytes: los literales y los %[...] con letras acentuadas se comparan byte a byte
       let count = 0, ri = 0, i = 0;
       const n = fmt.length;
-      let first = true;
+      let first = true; const desde = yaLeido + pos;
       while (i < n) {
         const ch = fmt[i];
         if (ch === '%') {
@@ -342,6 +350,7 @@
           let len = '';
           while ('hlLzjt'.indexOf(fmt[i]) >= 0 && fmt[i] !== undefined) len += fmt[i++];
           const sp = fmt[i++];
+          if (sp === 'n') { if (!suppress) { const rf = refs[ri], t = types[ri]; ri++; rf[1](conv(t, yaLeido + pos - desde)); } continue; }
           if (sp === 's' || sp === '[') {
             let neg = false, set = null;
             if (sp === '[') {
@@ -365,6 +374,15 @@
             if (!suppress) { const dst = refs[ri][0](); ri++; escribir(dst, binBytes(txt), true, 'scanf("%s") guarda el texto y su terminador y', line); count++; }
             first = false; continue;
           }
+          if (sp === 'c' && !suppress && types[ri] === 'chars') {
+            const dst = refs[ri][0]();
+            if ((await peek()) < 0) return count === 0 ? -1 : count;
+            ri++; let q = 0;
+            for (; q < maxw; q++) { const c = await peek(); if (c < 0) break; wrChars(dst, q, c, line); pos++; }
+            if (q < maxw) return count;
+            count++; first = false; continue;
+          }
+          if (sp === 'c' && maxw > 1 && isFinite(maxw) && suppress) { for (let q = 0; q < maxw; q++) { if ((await peek()) < 0) return count === 0 && q === 0 ? -1 : count; pos++; } continue; }
           if (sp === 'c') {
             const c = await peek();
             if (c < 0) return count === 0 ? -1 : count;
@@ -556,6 +574,8 @@
       },
       round(x) { return x < 0 ? -Math.round(-x) : Math.round(x); },
       fmod(a, b) { return a % b; },
+      lit(s) { const a = cstr(s); a.fijo = true; return a; },   // texto escrito en el programa: en C está en memoria que no se puede modificar
+      wr(a, line) { if (a.fijo) throw new CRuntimeError(FIJO, line); return a; },
       fila(m, i, line) { if (!(i >= 0 && i < m.length)) throw new CRuntimeError('índice ' + i + ' fuera del arreglo (va de 0 a ' + (m.length - 1) + ')', line); return m[i]; },
       tr(line, vars, k, fn, tipos) { if (io.trace) io.trace(line, vars, k, fn, tipos); },
       yield: async function () { await new Promise((res) => setTimeout(res, 0)); if (io.cancelled && io.cancelled()) throw new ExitSignal(-999); },
