@@ -2234,7 +2234,7 @@ self.postMessage({ type: 'ready' });`;
     copyText($('enlUrl').value, $('dEnlace')).then((ok) => { if (ok) toast('Enlace copiado.'); else { $('enlUrl').focus(); $('enlUrl').select(); toast('Toca el enlace, cópialo a mano y pégalo donde quieras.'); } });
   });
   $('enlShare').addEventListener('click', () => { navigator.share({ title: 'Programa de Editor C', url: $('enlUrl').value }).catch(() => {}); });
-  let recibido = null;
+  let recibido = null, enlacePend = '';   // enlacePend: el enlace que se está mostrando; si la página se recarga para actualizarse, vuelve a aparecer
   async function recibirEnlace() {
     const m = location.hash.length <= MAX_HASH ? /^#p=([zr]\.[A-Za-z0-9_-]+)$/.exec(location.hash) : null;
     if (!m) {
@@ -2247,9 +2247,10 @@ self.postMessage({ type: 'ready' });`;
       const lineas = recibido.code.split('\n').length;
       $('recTxt').textContent = '«' + recibido.name + '» (' + lineas + (lineas === 1 ? ' línea' : ' líneas') + '). Revisa que lo esperabas antes de abrirlo.';
       $('recPrev').textContent = recibido.code.split('\n').slice(0, 15).join('\n') + (lineas > 15 ? '\n…' : '');
-      $('dRecibido').showModal();
+      $('dRecibido').showModal(); enlacePend = location.pathname + location.search + '#p=' + m[1];
     } catch (e) { toast('El enlace del programa no se pudo leer. Pide que te lo manden de nuevo.'); }
   }
+  $('dRecibido').addEventListener('close', () => { enlacePend = ''; });
   window.addEventListener('hashchange', recibirEnlace);   // el enlace pegado en una pestaña que ya tiene el editor solo cambia lo que va después del #
   $('recOk').addEventListener('click', () => { if (!recibido) return; newProgram(recibido.name, recibido.code, recibido.input); recibido = null; $('dRecibido').close(); if (guardadoOk) toast('Programa abierto.'); else avisoSinEspacio(); });
 
@@ -2437,9 +2438,11 @@ self.postMessage({ type: 'ready' });`;
     const hadController = !!navigator.serviceWorker.controller;
     let reloading = false;
     let tocado = false;   // si todavía no escribió nada, la versión nueva se aplica sola al abrir; si ya escribió, se le pregunta
-    ta.addEventListener('input', () => { tocado = true; });
-    const offer = (sw) => { if (!tocado) { flushSave(); sw.postMessage({ type: 'SKIP_WAITING' }); return; } toast('Hay una versión nueva del editor.', 'Recargar', () => { flushSave(); sw.postMessage({ type: 'SKIP_WAITING' }); }, true); };
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController || reloading) return; reloading = true; flushSave(); location.reload(); });
+    document.addEventListener('input', () => { tocado = true; }, true);
+    // tampoco se recarga sola si ya ejecutó algo o tiene otra ventana abierta: perdería la salida o lo que estaba haciendo
+    const enUso = () => tocado || !!ejecutado || !!document.querySelector('dialog[open]:not(#dRecibido)');
+    const offer = (sw) => { if (!enUso()) { flushSave(); sw.postMessage({ type: 'SKIP_WAITING' }); return; } toast('Hay una versión nueva del editor.', 'Recargar', () => { flushSave(); sw.postMessage({ type: 'SKIP_WAITING' }); }, true); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController || reloading) return; reloading = true; flushSave(); if (enlacePend) { try { history.replaceState(null, '', enlacePend); } catch (e) { /* nada */ } } location.reload(); });
     navigator.serviceWorker.register('sw.js').then((reg) => {
       if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
       reg.addEventListener('updatefound', () => {

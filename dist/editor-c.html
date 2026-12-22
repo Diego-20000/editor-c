@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-qL/thynpwqZH71jN0QS/Ggn75Ne1xMQva00yhLvfnDg=' 'sha256-Nx+6mA+X5BqS4BdS25MwQsoWzOYS959d39uN+0gCZw0=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-GcNFNW0VFyiGr69VmGq62Zcq9CJ3KgdsNv4OwGlXVNg=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-1dB4D1PJ6Kf4JSEL1hIoGphq57giy8+z12VpoZXkjOs=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-AfMHub5f6wvQCQYCa2yduoe5/1cN0/m08M553ItZrEw=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-2muA4qL4XbnNULL1VxsP5xIKmgVL6CvgK5lP8XX2m84='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-qL/thynpwqZH71jN0QS/Ggn75Ne1xMQva00yhLvfnDg=' 'sha256-Nx+6mA+X5BqS4BdS25MwQsoWzOYS959d39uN+0gCZw0=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-WlPvvlDDAKDmHvqCimzv6y9D88WA+cjrFHKHkeOe+cg=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-onV/I2H20D9UH8Zih9vxk/8Xta585QIswZa6wH4rTCI=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-AfMHub5f6wvQCQYCa2yduoe5/1cN0/m08M553ItZrEw=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-2muA4qL4XbnNULL1VxsP5xIKmgVL6CvgK5lP8XX2m84='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>Editor C</title>
@@ -7092,7 +7092,7 @@ self.postMessage({ type: 'ready' });`;
     copyText($('enlUrl').value, $('dEnlace')).then((ok) => { if (ok) toast('Enlace copiado.'); else { $('enlUrl').focus(); $('enlUrl').select(); toast('Toca el enlace, cópialo a mano y pégalo donde quieras.'); } });
   });
   $('enlShare').addEventListener('click', () => { navigator.share({ title: 'Programa de Editor C', url: $('enlUrl').value }).catch(() => {}); });
-  let recibido = null;
+  let recibido = null, enlacePend = '';   // enlacePend: el enlace que se está mostrando; si la página se recarga para actualizarse, vuelve a aparecer
   async function recibirEnlace() {
     const m = location.hash.length <= MAX_HASH ? /^#p=([zr]\.[A-Za-z0-9_-]+)$/.exec(location.hash) : null;
     if (!m) {
@@ -7105,9 +7105,10 @@ self.postMessage({ type: 'ready' });`;
       const lineas = recibido.code.split('\n').length;
       $('recTxt').textContent = '«' + recibido.name + '» (' + lineas + (lineas === 1 ? ' línea' : ' líneas') + '). Revisa que lo esperabas antes de abrirlo.';
       $('recPrev').textContent = recibido.code.split('\n').slice(0, 15).join('\n') + (lineas > 15 ? '\n…' : '');
-      $('dRecibido').showModal();
+      $('dRecibido').showModal(); enlacePend = location.pathname + location.search + '#p=' + m[1];
     } catch (e) { toast('El enlace del programa no se pudo leer. Pide que te lo manden de nuevo.'); }
   }
+  $('dRecibido').addEventListener('close', () => { enlacePend = ''; });
   window.addEventListener('hashchange', recibirEnlace);   // el enlace pegado en una pestaña que ya tiene el editor solo cambia lo que va después del #
   $('recOk').addEventListener('click', () => { if (!recibido) return; newProgram(recibido.name, recibido.code, recibido.input); recibido = null; $('dRecibido').close(); if (guardadoOk) toast('Programa abierto.'); else avisoSinEspacio(); });
 
@@ -7295,9 +7296,11 @@ self.postMessage({ type: 'ready' });`;
     const hadController = !!navigator.serviceWorker.controller;
     let reloading = false;
     let tocado = false;   // si todavía no escribió nada, la versión nueva se aplica sola al abrir; si ya escribió, se le pregunta
-    ta.addEventListener('input', () => { tocado = true; });
-    const offer = (sw) => { if (!tocado) { flushSave(); sw.postMessage({ type: 'SKIP_WAITING' }); return; } toast('Hay una versión nueva del editor.', 'Recargar', () => { flushSave(); sw.postMessage({ type: 'SKIP_WAITING' }); }, true); };
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController || reloading) return; reloading = true; flushSave(); location.reload(); });
+    document.addEventListener('input', () => { tocado = true; }, true);
+    // tampoco se recarga sola si ya ejecutó algo o tiene otra ventana abierta: perdería la salida o lo que estaba haciendo
+    const enUso = () => tocado || !!ejecutado || !!document.querySelector('dialog[open]:not(#dRecibido)');
+    const offer = (sw) => { if (!enUso()) { flushSave(); sw.postMessage({ type: 'SKIP_WAITING' }); return; } toast('Hay una versión nueva del editor.', 'Recargar', () => { flushSave(); sw.postMessage({ type: 'SKIP_WAITING' }); }, true); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController || reloading) return; reloading = true; flushSave(); if (enlacePend) { try { history.replaceState(null, '', enlacePend); } catch (e) { /* nada */ } } location.reload(); });
     navigator.serviceWorker.register('sw.js').then((reg) => {
       if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
       reg.addEventListener('updatefound', () => {
@@ -7443,7 +7446,7 @@ window.KB_DATA={"errores":[{"id":"ARR-001","categoria":"arreglos y textos","nomb
    Vacío = el botón abre el redactor sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: '1d3210b9486b' };
+  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: 'e3ef11fb1c94' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);
