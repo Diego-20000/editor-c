@@ -433,11 +433,9 @@
     }
   });
 
-  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && e.target !== ta) { e.preventDefault(); save(); } });
   let tabLibre = false;
   ta.addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
     if (mod && (e.key === '/' || e.code === 'Slash' || (e.shiftKey && e.code === 'Digit7'))) { e.preventDefault(); toggleComment(); return; }
     const v = ta.value, s = ta.selectionStart, en = ta.selectionEnd;
     // sin trampa de teclado: Esc y después Tab saca el foco del editor (si no, Tab siempre inserta espacios)
@@ -2179,7 +2177,7 @@ self.postMessage({ type: 'ready' });`;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     const conDialogo = !!document.querySelector('dialog[open]');
     if ((mod && e.key === 'Enter') || e.key === 'F5') { e.preventDefault(); if (!conDialogo) { if (ta.readOnly) setLectura(false); run(); } return; }   // con una ventana abierta no se ejecuta por detrás; en modo lectura se sale para que se vea la consola
-    if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); if (!conDialogo) save(); return; }   // desde cualquier lado: si no, el navegador ofrece guardar la página web
+    if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); save(); return; }   // único lugar que atiende Ctrl+S: con otro más se descargaba el archivo dos veces
     const inEditor = document.activeElement === ta || $('find').contains(document.activeElement);
     if (mod && !e.shiftKey && !e.altKey && inEditor && !ta.readOnly) {   // en modo lectura no hay barra de búsqueda: Ctrl+F queda para el buscador del navegador
       if (k === 'f') { e.preventDefault(); findOpen(false); }
