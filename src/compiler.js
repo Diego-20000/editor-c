@@ -45,6 +45,8 @@
     const out = [];
     let i = 0, line = line0;
     const n = text.length;
+    // un #define vale desde su línea hacia abajo y hasta el #undef: antes de cambiar la tabla se guarda cómo estaba para lo ya leído
+    const cambiaDefines = () => { if (!top) return; const t = defines.tramos || (defines.tramos = []), ult = t.length ? t[t.length - 1].hasta : 0; if (out.length > ult) t.push({ hasta: out.length, tabla: new Map(defines) }); };
     let atStart = true;
     const cs = []; // pila de #if/#ifdef: { on, taken, par }
     const active = () => cs.every((x) => x.on);
@@ -113,7 +115,17 @@
       if (c === '–' || c === '—' || c === '−') throw new CErr("el símbolo '" + c + "' no es el signo menos de C: escribe '-'", line, 'SIN-063');
       if (c === '×' || c === '÷' || c === '≠' || c === '≤' || c === '≥') throw new CErr("el símbolo '" + c + "' no existe en C: " + ({ '×': "multiplicar es '*'", '÷': "dividir es '/'", '≠': "distinto es '!='", '≤': "menor o igual es '<='", '≥': "mayor o igual es '>='" })[c], line, c === '×' ? 'SIN-064' : undefined);
       if (c === ' ' || c === '\t' || c === '\r' || c === '\f' || c === '\v') { i++; continue; }
-      if (c === '/' && text[i + 1] === '/') { while (i < n && text[i] !== '\n') i++; continue; }
+      if (c === '\\' && (text[i + 1] === '\n' || (text[i + 1] === '\r' && text[i + 2] === '\n'))) { i = text.indexOf('\n', i) + 1; line++; continue; }   // la instrucción sigue en la línea de abajo
+      if (c === '/' && text[i + 1] === '/') {
+        for (;;) {
+          while (i < n && text[i] !== '\n') i++;
+          let q = i - 1; while (q >= 0 && (text[q] === ' ' || text[q] === '\t' || text[q] === '\r')) q--;
+          if (i >= n || text[q] !== '\\') break;
+          includes.avisos.push({ line, msg: "este comentario termina en '\\': en C la línea de abajo también queda comentada y no se ejecuta. Saca la barra del final" });
+          line++; i++;
+        }
+        continue;
+      }
       if (c === '/' && text[i + 1] === '*') {
         const e = text.indexOf('*/', i + 2);
         if (e < 0) throw new CErr('comentario /* sin cerrar', line, 'SIN-014');
@@ -121,9 +133,20 @@
         i = e + 2; continue;
       }
       if (c === '#' && top && atStart) {
-        let j = i, extra = 0;
-        while (j < n && text[j] !== '\n') { if (text[j] === '\\' && text[j + 1] === '\n') { j += 2; extra++; continue; } j++; }
-        const d = text.slice(i + 1, j).replace(/\\\n/g, ' ');
+        let j = i + 1, extra = 0, d = '', enTexto = '';
+        while (j < n && text[j] !== '\n') {
+          if (text[j] === '\\' && text[j + 1] === '\n') { j += 2; extra++; d += ' '; continue; }
+          if (enTexto) { if (text[j] === '\\' && j + 1 < n) d += text[j++]; else if (text[j] === enTexto) enTexto = ''; d += text[j++]; continue; }
+          if (text[j] === '/' && text[j + 1] === '/') { while (j < n && text[j] !== '\n') { if (text[j] === '\\' && text[j + 1] === '\n') { j++; extra++; } j++; } break; }
+          if (text[j] === '/' && text[j + 1] === '*') {   // el comentario puede seguir en las líneas de abajo
+            const e = text.indexOf('*/', j + 2);
+            if (e < 0) throw new CErr('comentario /* sin cerrar', line + extra, 'SIN-014');
+            for (let k = j; k < e; k++) if (text[k] === '\n') extra++;
+            j = e + 2; d += ' '; continue;
+          }
+          if (text[j] === '"' || text[j] === "'") enTexto = text[j];
+          d += text[j++];
+        }
         const m = /^\s*(\w+)\s*([\s\S]*)$/.exec(d);
         if (m) {
           const dir = m[1], arg = m[2].replace(/\/\/.*$|\/\*.*?\*\//g, '').trim();
@@ -142,7 +165,7 @@
           } else if (dir === 'endif') {
             if (!cs.length) throw new CErr('#endif sin #if', line); cs.pop();
           } else if (!active()) { /* zona descartada */ }
-          else if (dir === 'undef') defines.delete(arg);
+          else if (dir === 'undef') { cambiaDefines(); defines.delete(arg); }
           else if (dir === 'include') {
             if (top) {
               let prof = 0; for (const q of out) { if (q.t === 'op' && q.v === '{') prof++; else if (q.t === 'op' && q.v === '}') prof--; }
@@ -155,6 +178,7 @@
           else if (dir === 'error') throw new CErr('#error: ' + arg, line);
           else if (dir === 'define') {
             const m2 = /^(\w+)([\s\S]*)$/.exec(m[2]);
+            cambiaDefines();
             if (!m2) throw new CErr('#define mal escrito', line);
             if (TYPE_KW.has(m2[1])) throw new CErr("#define no lleva el tipo: el nombre de la constante va primero y después su valor (#define N 5)", line, 'PRE-033');
             if (m2[2][0] === '(') {
@@ -288,6 +312,11 @@
   }
   const t0line = (arr) => (arr && arr[0] && arr[0].line) || 1;
   function expandDefines(toks, defines) {
+    if (defines.tramos) {   // cada tramo del programa se expande con los #define que valían ahí
+      const fuera = []; let desde = 0;
+      for (const t of defines.tramos.concat([{ hasta: toks.length, tabla: new Map(defines) }])) { for (const x of expandDefines(toks.slice(desde, t.hasta), t.tabla)) fuera.push(x); desde = t.hasta; }
+      return fuera;
+    }
     if (!defines.size) return toks;
     const out = []; let trabajo = 0, vacia = null;
     const go = (arr, depth, line, mac) => {
@@ -446,6 +475,7 @@
     program() {
       const items = [];
       while (this.peek().t !== 'eof') {
+        if (this.isOp(';') && items.length && items[items.length - 1].k === 'func') { this.next(); continue; }   // «};» al cerrar una función: C lo acepta
         this.checkUnsupported();
         const line = this.peek().line;
         let type = this.typeSpec();
@@ -916,7 +946,7 @@
       while (ch) { ch = false; for (const f of this.funcs.values()) if (!f.async) for (const c of f.calls) { const g = this.funcs.get(c); if (g && g.async) { f.async = true; ch = true; break; } } }
       if (this.opts.yieldLoops) for (const f of this.funcs.values()) f.async = true;
       // 3) código
-      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,tr:$rt.tr,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
+      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,tr:$rt.tr,fila:$rt.fila,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
       for (const it of this.items) if (it.k === 'decl') out.push(this.declCode(it, true));
       const fcs = [];
       for (const it of this.items) if (it.k === 'func') fcs.push(this.funcCode(it));
@@ -944,7 +974,7 @@
       const ps = [];
       for (const p of f.params) { this.declare(p.name, p.array ? { type: p.type, js: 'v_' + p.name, assigned: true, array: true, ndims: p.dims, param: true } : { type: p.type, js: 'v_' + p.name, assigned: true, scalar: true, param: true }, p.line); ps.push('v_' + p.name); }
       const body = this.stmtList(f.body.body);
-      const trazaFin = this.opts.trace && f.name === 'main' ? '\n$.tr(0,' + this.trazaVars() + ');' : '';   // estado final del programa
+      const trazaFin = this.opts.trace && f.name === 'main' ? '\n' + this.trazaTr(0) + ';' : '';   // estado final del programa
       this.pop();
       if (info.ret !== 'void' && f.name !== 'main' && !this.alwaysReturns(f.body)) { let hayRet = false; each(f.body, (x) => { if (x.k === 'return') hayRet = true; }); this.warn("la función '" + f.name + "' puede terminar sin ejecutar 'return' en algún caso: en C devuelve un valor basura. Agrega un return al final", f.body.end || f.line, hayRet ? 'FUN-012' : 'FUN-011'); }
       this.cur = null;
@@ -961,16 +991,23 @@
     stmt(s) {
       const r = this.stmt0(s);
       if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl' || s.k === 'while') return r;
-      return '$.tr(' + s.line + ',' + this.trazaVars() + ');' + (r.startsWith('{') ? '' : '\n') + r;
+      return this.trazaTr(s.line) + ';' + (r.startsWith('{') ? '' : '\n') + r;
     }
     // Paso a paso: cada vez que se evalúa la condición de un lazo se graba el resultado (k = 1 verdadera, 0 falsa)
     trazaCond(c, line) {
       if (!this.opts.trace) return c;
-      return '($t=(' + c + '),$.tr(' + line + ',' + this.trazaVars() + ',$t?1:0),$t)';
+      return '($t=(' + c + '),' + this.trazaTr(line, '$t?1:0') + ',$t)';
     }
+    // función en la que está el programa y tipo de cada variable: así el cuadro de memoria muestra 0.1 y 'a', y no 0.10000000149011612 y 97
+    trazaTr(line, k) {
+      const tipos = {};
+      for (const sc of this.scopes) for (const [nombre, info] of sc) if (this.trazable(nombre, info)) tipos[nombre] = info.type;
+      return '$.tr(' + line + ',' + this.trazaVars() + ',' + (k || 'undefined') + ',' + JSON.stringify(this.cur ? this.cur.name || '' : '') + ',' + JSON.stringify(tipos) + ')';
+    }
+    trazable(nombre, info) { return !!(info && info.js && !info.array && /^[A-Za-z_]\w*$/.test(nombre)); }
     trazaVars() {
       const vis = new Map();
-      for (const sc of this.scopes) for (const [nombre, info] of sc) if (info && info.js && !info.array && !info.param && /^[A-Za-z_]\w*$/.test(nombre)) vis.set(nombre, info.js);
+      for (const sc of this.scopes) for (const [nombre, info] of sc) if (this.trazable(nombre, info)) vis.set(nombre, info.js);
       return '{' + Array.from(vis, ([n, j]) => JSON.stringify(n) + ':' + j).join(',') + '}';
     }
     stmt0(s) {
@@ -1039,7 +1076,7 @@
           this.asignarLog(sf);
           this.pop();
           this.checkEmptyBody(s, 'for'); this.checkLoop(s, 'for');
-          return 'for (' + init + ';' + (c ? this.trazaCond(c, s.line) : '') + ';' + (st && this.opts.trace ? '$.tr(' + s.line + ',' + this.trazaVars() + ',2),' + st : st) + ') ' + this.loopWrap(b);
+          return 'for (' + init + ';' + (c ? this.trazaCond(c, s.line) : '') + ';' + (st && this.opts.trace ? this.trazaTr(s.line, '2') + ',' + st : st) + ') ' + this.loopWrap(b);
         }
         case 'return': {
           const rt = this.cur.ret;
@@ -1058,7 +1095,7 @@
           if (s.items.length && s.items[0].k !== 'case' && s.items[0].k !== 'default') this.err("dentro de un switch las instrucciones tienen que ir después de un 'case' o 'default'", s.items[0].line || s.line);
           this.push(); this.switchDepth++;
           let out = 'switch (' + (BIG.has(e.t) ? 'Number(' + this.val(e) + ')' : this.val(e)) + ') {\n';
-          const seen = new Set(); let hasDefault = false; let lastStmt = null;
+          const seen = new Set(); let hasDefault = false; let lastStmt = null, arriba = '';
           const termina = (st) => !!st && (st.k === 'break' || st.k === 'return' || st.k === 'continue' || (st.k === 'expr' && st.e.k === 'call' && st.e.name === 'exit') || (st.k === 'block' && termina(st.body[st.body.length - 1])) || (st.k === 'if' && st.b && termina(st.a) && termina(st.b)));
           const cierraGrupo = () => { if (lastStmt && !termina(lastStmt)) this.warn("este grupo del switch sigue con el siguiente porque le falta un 'break;' (en C no se corta solo)", lastStmt.line, 'CTL-007'); lastStmt = null; };
           for (const it of s.items) {
@@ -1075,10 +1112,18 @@
               cierraGrupo();
               if (hasDefault) this.err("ya hay un 'default' en este switch (solo puede haber uno)", it.line);
               hasDefault = true; out += 'default:\n';
-            } else { out += this.stmt(it) + '\n'; lastStmt = it; }
+            } else {
+              let c1 = this.stmt(it);
+              if (it.k === 'decl') c1 = c1.replace(/^let (v_[\w$]+)=(.*);$/gm, (_, v, ini) => {   // en C la variable existe en todo el switch, aunque se salte a otro case
+                const dm = /,(\[[^\[\]]*\]),(0n?),(\d+)\)$/.exec(ini), mk = ini.startsWith('$.mk(') || ini.startsWith('$.cstr(');
+                arriba += 'let ' + v + '=' + (mk ? ini : dm ? '$.mk(' + dm[1] + ',' + dm[2] + ',' + dm[3] + ')' : /^BigInt|\dn$/.test(ini) || BIG.has(it.type) ? '0n' : '0') + ';\n';
+                return mk && ini.startsWith('$.mk(') ? '' : v + '=' + ini + ';';
+              });
+              out += c1 + '\n'; lastStmt = it;
+            }
           }
           this.switchDepth--; this.pop();
-          return out + '}';
+          return arriba ? '{\n' + arriba + out + '}\n}' : out + '}';
         }
       }
       throw new Error('stmt ' + s.k);
@@ -1225,7 +1270,7 @@
           const dimsCode = [], sizes = [];
           let ok = true;
           if (v.init && v.init.k === 'list' && v.dims[0] === null) {
-            dimsCode.push(String(v.init.items.length));
+            dimsCode.push(String(this.filasDe(v)));
           }
           if (v.init && v.init.k === 'str' && v.dims.length === 1 && v.dims[0] === null && (d.type === 'char' || d.type === 'uchar')) dimsCode.push(String(new TextEncoder().encode(v.init.v).length + 1));
           for (let i = 0; i < v.dims.length; i++) {
@@ -1258,6 +1303,7 @@
         if (v.init) {
           if (v.init.k === 'list') { this.err("'" + v.name + "' no es un arreglo, no se inicializa con llaves", v.line); }
           else {
+            if (hoist && !this.isConstExpr(v.init)) this.err('el valor inicial de una variable static tiene que ser una constante (un número), no otra variable ni una llamada a función', v.line);
             if (global && !this.isConstExpr(v.init)) this.err('el valor inicial de una variable global tiene que ser una constante (un número), no otra variable ni una llamada a función', v.line);
             const pi = this.inDeclInit, pc = this.copiaNode; this.inDeclInit = v.init; if (v.init.k === 'id') this.copiaNode = v.init;
             const r = this.expr(v.init); this.inDeclInit = pi; this.copiaNode = pc;
@@ -1279,6 +1325,19 @@
       if (inFor) return 'let ' + parts.join(',');
       if (hoist) { this.hoisted.push(parts.join('\n')); return ''; }
       return parts.join('\n');
+    }
+    // int M[][3] = {1, 2, 3, 4, 5, 6}: sin llaves por fila, los valores sueltos van llenando filas; la cantidad de filas es la que hace falta
+    filasDe(v) {
+      const its = v.init.items;
+      let porFila = 1;
+      for (let i = 1; i < v.dims.length; i++) {
+        if (v.dims[i] === null || !this.isConstExpr(v.dims[i])) return its.length;
+        try { porFila *= Number(Function('return ' + this.val(this.expr(v.dims[i])))()); } catch (x) { return its.length; }
+      }
+      if (v.dims.length < 2 || !(porFila > 0)) return its.length;
+      let filas = 0, sueltos = 0;
+      for (const it of its) { if (it.k === 'list' || it.k === 'str') { filas += Math.ceil(sueltos / porFila) + 1; sueltos = 0; } else sueltos++; }
+      return filas + Math.ceil(sueltos / porFila);
     }
     listCode(l, type, depth, rowLen) {
       return '[' + l.items.map((it) => {
@@ -1362,6 +1421,7 @@
           const c = this.cond(n.c);
           const a = this.expr(n.a), b = this.expr(n.b);
           if (a.t === 'str' && b.t === 'str') { const sc = (x, nd) => (x.dyn ? x.c : JSON.stringify(nd.v)); return { c: '(' + c + '?' + sc(a, n.a) + ':' + sc(b, n.b) + ')', t: 'str', dyn: true }; }
+          if (a.t === 'void' && b.t === 'void') return { c: '(' + c + '?' + a.c + ':' + b.c + ')', t: 'void' };
           if (a.t === 'str' || b.t === 'str' || a.t === 'void' || b.t === 'void') { this.err('los dos lados del ?: deben ser números', n.line); return { c: '0', t: 'int' }; }
           const t = arith(a.t, b.t);
           return { c: '(' + c + '?' + this.conv(a, t) + ':' + this.conv(b, t) + ')', t };
@@ -1373,9 +1433,9 @@
         }
         case 'sizeof': {
           const sz = { int: 4, uint: 4, long: 8, char: 1, uchar: 1, bool: 1, short: 2, ushort: 2, ulong: 8, float: 4, double: 8, void: 1 };
-          if (n.type) return { c: String(sz[n.type]), t: 'int' };
-          if (n.e.k === 'id') { const info = this.lookup(n.e.name); if (info && info.scalar) return { c: String(sz[info.type]), t: 'int' }; if (info && info.array) { if (info.param || info.ptrStr) return { c: '8', t: 'int' }; let mul = info.js + '.length'; if (info.ndims === 2) mul += '*' + info.js + '[0].length'; return { c: '(' + mul + '*' + sz[info.type] + ')', t: 'uint' }; } }
-          if (n.e.k === 'idx') { let b = n.e, k = 0; while (b.k === 'idx') { k++; b = b.base; } const info = b.k === 'id' ? this.lookup(b.name) : null; if (info && info.array && k <= info.ndims) { if (k === info.ndims) return { c: String(sz[info.type]), t: 'uint' }; return { c: '(' + info.js + '[0].length*' + sz[info.type] + ')', t: 'uint' }; } }
+          if (n.type) return { c: String(sz[n.type]), t: 'uint' };   // sizeof no tiene signo: -1 < sizeof(int) es falso, como en gcc
+          if (n.e.k === 'id') { const info = this.lookup(n.e.name); if (info && info.scalar) return { c: String(sz[info.type]), t: 'uint' }; if (info && info.array) { if (info.param || info.ptrStr) return { c: '8', t: 'uint' }; let mul = info.js + '.length'; for (let q = 1; q < info.ndims; q++) mul += '*' + info.js + '[0]'.repeat(q) + '.length'; return { c: '(' + mul + '*' + sz[info.type] + ')', t: 'uint' }; } }
+          if (n.e.k === 'idx') { let b = n.e, k = 0; while (b.k === 'idx') { k++; b = b.base; } const info = b.k === 'id' ? this.lookup(b.name) : null; if (info && info.array && k <= info.ndims) { if (k === info.ndims) return { c: String(sz[info.type]), t: 'uint' }; let mul = String(sz[info.type]); for (let q = k; q < info.ndims; q++) mul += '*' + info.js + '[0]'.repeat(q) + '.length'; return { c: '(' + mul + ')', t: 'uint' }; } }
           // sizeof de una expresión cualquiera (sizeof(1), sizeof('a'), sizeof(A + 1.5), sizeof("hola")): vale el tamaño del tipo del resultado; la expresión no se ejecuta
           if (n.e.k === 'str') return { c: (new TextEncoder().encode(n.e.v).length + 1) + 'n', t: 'ulong' };
           if (n.e.k !== 'call' && n.e.k !== 'assign' && n.e.k !== 'incdec' && !this.hasSideEffect(n.e)) { const r = this.expr(n.e); const tt = r.b ? 'int' : r.t; if (own(sz, tt) && tt !== 'void') return { c: sz[arith(tt, tt) === 'int' && n.e.k !== 'cast' ? 'int' : tt] + 'n', t: 'ulong' }; }
@@ -1644,6 +1704,9 @@
         if (name === 'fputs') { const caf = args[0] ? this.charArr(args[0]) : null; if (caf) return { c: '$.printf("%s",[$.tostr(' + caf.c + ')],' + n.line + ')', t: 'int' }; const r = this.expr(args[0]); if (r.t !== 'str') { this.err('fputs solo se soporta con un texto entre comillas', n.line); return { c: '0', t: 'int' }; } return { c: '$.printf("%s",[' + (r.dyn ? r.c : JSON.stringify(args[0].v)) + '],' + n.line + ')', t: 'int' }; }
         const r = this.expr(args[0]); return { c: '$.putchar(' + this.conv(r, 'int') + ')', t: 'int' };
       }
+      const NARG = { rint: 1, nearbyint: 1, lround: 1, llround: 1, signbit: 1, isfinite: 1, isnan: 1, isinf: 1, copysign: 2, fdim: 2, toupper: 1, tolower: 1, putchar: 1 };
+      const pide = own(NARG, name) ? NARG[name] : /^is(digit|alpha|upper|lower|space|alnum|punct|print|graph|cntrl|xdigit|blank)$/.test(name) ? 1 : 0;
+      if (pide && args.length !== pide && !(name === 'putchar' && !args.length)) { this.err("'" + name + "' recibe " + pide + ' argumento(s) y se la llamó con ' + args.length, n.line, args.length > pide ? 'FUN-007' : 'FUN-008'); return { c: '0', t: 'int' }; }
       if (name === 'rint' || name === 'nearbyint') { const r = this.expr(args[0]); return { c: '$.rint(' + this.conv(r, 'double') + ')', t: 'double' }; }
       if (name === 'lround' || name === 'llround') { const r = this.expr(args[0]); return { c: '$.f2l($.round(' + this.conv(r, 'double') + '))', t: 'long' }; }
       if (name === 'signbit') { const r = this.expr(args[0]); return { c: '(($x=>($x<0||Object.is($x,-0))?1:0)(' + this.conv(r, 'double') + '))', t: 'int' }; }
@@ -1755,6 +1818,13 @@
           if (cx) return cx.c;
         }
         if (p.array) {
+          let raiz = x, nIdx = 0; while (raiz.k === 'idx') { raiz = raiz.base; nIdx++; }
+          const mat = nIdx && raiz.k === 'id' ? this.lookup(raiz.name) : null;
+          if (mat && mat.array && nIdx < mat.ndims && mat.ndims - nIdx === p.dims) {   // una fila de una matriz es un arreglo: suma(M[0], 3)
+            let c = mat.js; const ix = []; for (let q = x; q.k === 'idx'; q = q.base) ix.unshift(q);
+            for (const q of ix) { const ri = this.expr(q.i); c = '$.fila(' + c + ',' + this.conv(ri, 'int') + ',' + n.line + ')'; }
+            return c;
+          }
           const inf = x.k === 'id' ? this.lookup(x.name) : null;
           if (!inf || !inf.array) { this.err("el argumento " + (i + 1) + " de '" + name + "' tiene que ser un arreglo (la función lo pide con [ ])", n.line, x.k === 'idx' ? 'FUN-029' : undefined); return '[]'; }
           if (inf.ndims !== p.dims) this.err("el arreglo '" + x.name + "' tiene " + inf.ndims + ' dimensión(es) pero la función ' + name + ' espera ' + p.dims, n.line);
@@ -1856,6 +1926,7 @@
           if (!ca) { this.err("a '%" + (specs[k].conv === 's' ? 's' : specs[k].conv) + "' le corresponde un arreglo de char (por ejemplo char nombre[30]; scanf(\"%s\", nombre);)", n.line, 'ARR-035'); return; }
           refs.push('[()=>' + ca.c + ']'); types.push('"str"'); return;
         }
+        if (a.k === 'id' && this.lookup(a.name) && this.lookup(a.name).array && this.lookup(a.name).ndims === 1 && !this.lookup(a.name).ptrStr && !(specs[k] && specs[k].conv === 'c' && +specs[k].w > 1)) a = { k: 'addr', line: n.line, e: { k: 'idx', base: a, i: { k: 'num', v: 0, kind: 'int', line: n.line }, line: n.line } };   // el nombre de un arreglo es la dirección de su primer lugar
         if (a.k !== 'addr') {
           if (a.k === 'id' && this.lookup(a.name) && this.lookup(a.name).scalar) this.err("a scanf le falta el '&' delante de '" + a.name + "' (scanf necesita &" + a.name + ')', n.line, k > 0 ? 'SCN-002' : FLOATLIKE.has(this.lookup(a.name).type) ? 'SCN-003' : 'SCN-001');
           else this.err("scanf necesita '&' delante de cada variable", n.line);
@@ -2030,6 +2101,12 @@
         case 'cond': W(n.c, cs); W(n.a, st); W(n.b, st); return;
         default: for (const key in n) { const v = n[key]; if (key !== 'line' && key !== 'end' && v && typeof v === 'object') W(v, st); }
       }
+    }
+    // C sola también es un nombre común para un total: solo se la toma por contador si el printf que la muestra habla de cantidad
+    dicenContar(v) {
+      let si = false;
+      each(this.fi.f.body, (x) => { if (x.k === 'call' && x.name === 'printf' && x.args[0] && x.args[0].k === 'str' && x.args.slice(1).some((a) => mentions(a, v)) && /cant|cu[aá]nt|contador|positiv|negativ|pares|cero/i.test(x.args[0].v)) si = true; });
+      return si;
     }
     addW(name, kind, node, st, line) {
       if (!name) return;
@@ -2617,7 +2694,7 @@
       each(cuerpo, (t) => {
         if (t.k !== 'expr') return;
         const ac = this.acum(t);
-        if (ac && CONT_NOMBRE.test(ac.v) && ac.e.k === 'id' && ac.e.name !== ac.v && this.escrituras(ac.e.name, ['scanf']).length) this.w('LOG-036', ac.v + ' suma el valor de ' + ac.e.name + ' en lugar de sumar 1, así que ya no cuenta sino que acumula. Un contador crece de a uno.', t.line);
+        if (ac && CONT_NOMBRE.test(ac.v) && ac.e.k === 'id' && ac.e.name !== ac.v && this.escrituras(ac.e.name, ['scanf']).length && (!/^C\d?$/i.test(ac.v) || this.dicenContar(ac.v))) this.w('LOG-036', ac.v + ' suma el valor de ' + ac.e.name + ' en lugar de sumar 1, así que ya no cuenta sino que acumula. Un contador crece de a uno.', t.line);
       });
       // LOG-053: se modifica la variable del for dentro del lazo
       if (fl && fl.sube) {

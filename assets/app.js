@@ -124,30 +124,45 @@
   let guardadoOk = true;   // ¿entró el último guardado? (si el navegador se quedó sin espacio, no)
   // Dos pestañas o ventanas (por ejemplo el sitio y la app instalada) comparten lo guardado: antes de escribir se suman los programas
   // que la otra guardó y, de los que están en las dos, se queda la versión más nueva. Lo borrado acá no se vuelve a sumar.
-  const borrados = new Set();
+  // Lo borrado se anota (id y cuándo) también en el almacenamiento: así la otra ventana, que todavía tiene el programa, no lo vuelve a guardar.
+  function leerBorrados() { const b = store.json('borrados', {}), r = {}; if (b && typeof b === 'object' && !Array.isArray(b)) Object.keys(b).forEach((k) => { if (typeof b[k] === 'number' && isFinite(b[k])) r[k] = b[k]; }); return r; }
+  function anotarBorrado(id, cuando) {
+    const b = leerBorrados(); if (cuando) b[id] = cuando; else delete b[id];
+    const ks = Object.keys(b).sort((x, y) => b[y] - b[x]).slice(0, 300), r = {}; ks.forEach((k) => { r[k] = b[k]; });
+    store.set('borrados', JSON.stringify(r), true);
+  }
+  // Nombre y pruebas también son cambios: si no se les pone fecha, la ventana que tiene la copia vieja la escribe encima
+  const firmas = new Map(), firma = (p) => p.name + '\n' + JSON.stringify(p.tests || []);
+  progs.forEach((p) => firmas.set(p.id, firma(p)));
+  function fecharCambios() { progs.forEach((p) => { const f = firma(p); if (firmas.has(p.id) && firmas.get(p.id) !== f) p.t = Date.now(); firmas.set(p.id, f); }); }
   function fusionarGuardado() {
+    fecharCambios();
     let g; try { g = store.json('progs', []); } catch (e) { return; }
     if (!Array.isArray(g)) return;
+    const borr = leerBorrados(), seFue = (p) => borr[p.id] >= p.t;
+    for (let i = progs.length - 1; i >= 0; i--) if (progs[i] !== cur && seFue(progs[i])) progs.splice(i, 1);
     const sinCambios = !!cur && ta.value === cur.code && inTxt.value === cur.input;
     g.map(progLimpio).filter(Boolean).forEach((q) => {
-      if (borrados.has(q.id)) return;
+      if (seFue(q)) return;
       const mio = progs.find((x) => x.id === q.id);
       if (!mio) progs.push(q);
       else if (q.t > mio.t && (mio !== cur || sinCambios)) Object.assign(mio, q);
     });
+    progs.forEach((p) => firmas.set(p.id, firma(p)));
   }
   // al volver a una pestaña, o cuando otra guarda: si acá no se había escrito nada, se muestra lo más nuevo
   function sincronizarOtraVentana() {
     if (!cur) return;
     const sinCambios = ta.value === cur.code && inTxt.value === cur.input;
     fusionarGuardado();
+    if ($('pnameTxt').textContent !== cur.name) { $('pnameTxt').textContent = cur.name; $('pname').setAttribute('aria-label', 'Programa actual: ' + cur.name + '. Abrir lista de programas'); }
     if (sinCambios && (ta.value !== cur.code || inTxt.value !== cur.input)) {
       ta.value = cur.code; inTxt.value = cur.input; refresh(); updateInDot(); $('pnameTxt').textContent = cur.name;
     }
   }
   window.addEventListener('storage', (e) => { if (e.key === 'editorc.progs') sincronizarOtraVentana(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizarOtraVentana(); });
-  function persist(callado) { fusionarGuardado(); guardadoOk = store.set('progs', JSON.stringify(progs), callado); store.set('cur', cur ? cur.id : '', true); return guardadoOk; }
+  function persist(callado) { fusionarGuardado(); const borr = leerBorrados(); guardadoOk = store.set('progs', JSON.stringify(progs.filter((p) => !(borr[p.id] >= p.t))), callado); store.set('cur', cur ? cur.id : '', true); return guardadoOk; }
   let saveTimer = null;
   function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 350); }
   function flushSave() {
@@ -1459,8 +1474,10 @@ self.postMessage({ type: 'ready' });`;
     store.set('avisoCierre', '1');
     setTimeout(() => toast('¿Quieres que las llaves, paréntesis y comillas se cierren solas? Se enciende en Ajustes.', 'Ajustes', () => $('settings').click()), 2500);
   }
+  let ejecutado = null;   // { code, input } con los que salió lo que muestra la consola
+  const salidaVieja = () => !!ejecutado && out.childNodes.length > 0 && (ejecutado.code !== ta.value || ejecutado.input !== inTxt.value);
   function run() {
-    comaAvisada = false;
+    comaAvisada = false; ejecutado = { code: ta.value, input: inTxt.value };
     tRun0 = performance.now(); tEspera = 0; tEsperaIni = 0;
     resetRun();
     removeInput(); clearConsole(); clearProblems();
@@ -1514,6 +1531,12 @@ self.postMessage({ type: 'ready' });`;
   $('save').addEventListener('click', save);
   const MAX_CODE = 1000000;   // tope de un programa que viene de afuera (archivo .c o importación)
   const avisoSinEspacio = () => toast('El programa se abrió, pero no se pudo guardar en este dispositivo: no queda espacio. Descarga el .c para no perderlo.');
+  // Code::Blocks en Windows guarda en ANSI (Windows-1252): leído como UTF-8, la ñ y los acentos se perdían (quedaba «A\ufffdo»)
+  function textoDeArchivo(buf) {
+    const u = new Uint8Array(buf);
+    if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder('utf-16le').decode(u);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(u); } catch (e) { return new TextDecoder('windows-1252').decode(u); }
+  }
   $('popen').addEventListener('click', () => $('file').click());
   $('file').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -1522,9 +1545,9 @@ self.postMessage({ type: 'ready' });`;
     if (f.size > MAX_CODE) { toast('El archivo es demasiado grande para ser un programa en C (más de 1 MB).'); try { inp.value = ''; } catch (err) { /* nada */ } return; }
     const r = new FileReader();
     r.onerror = () => toast('No se pudo leer el archivo.');
-    r.onload = () => { newProgram(nombreLimpio(String(f.name).replace(/\.[^.]*$/, '')) || 'Programa', String(r.result).replace(/\r\n?/g, '\n')); $('dProgs').close(); if (!guardadoOk) avisoSinEspacio(); };
+    r.onload = () => { newProgram(nombreLimpio(String(f.name).replace(/\.[^.]*$/, '')) || 'Programa', textoDeArchivo(r.result).replace(/\r\n?/g, '\n')); $('dProgs').close(); if (!guardadoOk) avisoSinEspacio(); };
     r.onloadend = () => { try { inp.value = ''; } catch (err) { /* nada */ } };
-    r.readAsText(f);
+    r.readAsArrayBuffer(f);
   });
 
   /* ---------- captura PNG (código + entrada + salida) ---------- */
@@ -1574,6 +1597,7 @@ self.postMessage({ type: 'ready' });`;
       if (n.nodeType === 3) outSegs.push([null, n.textContent]);
       else if (!(n.classList.contains('stdin') || n.classList.contains('eofbtn')) && !/^—\s*Programa terminado · código de salida 0( · [^—]*)?\s*—\s*$/.test(n.textContent.trim())) outSegs.push([n.className, n.textContent]);
     });
+    if (salidaVieja()) { outSegs.length = 0; outSegs.push(['dim', '(el programa o la entrada cambiaron: ejecuta de nuevo)']); }   // nunca se entrega un código con la salida de otro
     const pruebasImg = opts.pruebas && pruRes && pruRes.code === ta.value ? pruSegs() : null;
     if (pruebasImg) { outSegs.length = 0; pruebasImg.forEach((x) => outSegs.push(x)); }
     if (opts.segs) { outSegs.length = 0; opts.segs.forEach((x) => outSegs.push(x)); }   // una captura por prueba: la salida de esa prueba
@@ -1686,7 +1710,7 @@ self.postMessage({ type: 'ready' });`;
     shotBlob = null; $('shotImg').removeAttribute('src');
     dShot.showModal(); $('shotBox').classList.add('cargando'); setTimeout(shotRender, 40);   // primero se ve el cuadro, después se arma la imagen
   }
-  $('shot').addEventListener('click', () => abrirShot(false));
+  $('shot').addEventListener('click', () => { if (salidaVieja()) toast('Cambiaste el programa o la entrada después de ejecutar. Ejecuta de nuevo para que la salida sea la de este código.'); abrirShot(false); });
 
   /* ---------- pruebas: varias entradas guardadas con el programa y «Ejecutar todas» ---------- */
   const dPru = $('dPru');
@@ -1882,6 +1906,14 @@ self.postMessage({ type: 'ready' });`;
     const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const ficha = (t, c) => '<span class="paso-fi' + (c ? ' ' + c : '') + '">' + esc(t) + '</span>';
     const flecha = '<span class="paso-fl" aria-hidden="true">→</span>';
+    // el valor como lo escribiría el alumno: un float con los decimales justos (0.1) y un char como letra ('a')
+    function valorVisible(v, tipo) {
+      if (typeof v !== 'number') return typeof v === 'bigint' ? String(v) : v;
+      if (tipo === 'char' || tipo === 'uchar') return v >= 32 && v < 127 ? "'" + String.fromCharCode(v) + "'" : v === 10 ? "'\\n'" : v === 0 ? '0' : String(v);
+      if (tipo === 'float' && isFinite(v)) { for (let p = 1; p <= 9; p++) { const t = Number(v.toPrecision(p)); if (Math.fround(t) === v) return t; } }
+      return v;
+    }
+    const cambio = (p, k) => p.fnAntes === p.fn && Object.prototype.hasOwnProperty.call(p.antes, k) && p.antes[k] !== p.despues[k];
     const parar = () => { if (timer) { clearInterval(timer); timer = null; $('pasoRep').textContent = 'Reproducir'; } };
     function cuenta(p) {
       let txt = (lineas[p.l - 1] || '').trim(); const a = p.antes, d = p.despues;
@@ -1894,9 +1926,10 @@ self.postMessage({ type: 'ready' });`;
           const cnd = partes[1], si = p.k === 1;
           return '<div class="paso-fila">' + ficha('¿' + cnd + '?') + flecha + ficha(sust(cnd), 'val') + flecha + ficha(si ? '✔ verdadera' : '✘ falsa', si ? 'res' : 'dest') + '</div><p class="paso-pie">' + (si ? 'Se cumple: entra a repetir el lazo.' : 'No se cumple: el lazo termina y sigue lo de abajo.') + '</p>';
         }
-        if (p.k === 2) return '<div class="paso-fila">' + ficha(partes[2]) + '</div><p class="paso-pie">Termina la vuelta: se actualiza el contador (' + esc(Object.keys(d).filter((k) => a[k] !== d[k]).join(', ') || '—') + ') y se vuelve a preguntar la condición.</p>';
+        if (p.k === 2) return '<div class="paso-fila">' + ficha(partes[2]) + '</div><p class="paso-pie">Termina la vuelta: se actualiza el contador (' + esc(Object.keys(d).filter((k) => cambio(p, k)).join(', ') || '—') + ') y se vuelve a preguntar la condición.</p>';
         if (lazo[1] === 'for' && partes[0]) txt = partes[0] + ';';
       }
+      if (p.fnAntes !== p.fn) return '<div class="paso-fila">' + ficha(txt) + '</div><p class="paso-pie">' + (/^return\b|^\}/.test(txt) || p.fn === 'main' ? 'Termina la función ' + esc(p.fnAntes) + ' y vuelve a ' + esc(p.fn) + '.' : 'Entra a la función ' + esc(p.fn) + ': la memoria que se ve es la de esa función.') + '</p>';
       if ((m = /^([A-Za-z_]\w*)\s*=\s*([^=;][^;]*);$/.exec(txt)) && /^[\w\s+\-*\/%().]+$/.test(m[2]) && Object.prototype.hasOwnProperty.call(d, m[1])) {
         const expr = m[2].trim(), sustx = sust(expr);
         if (/^-?\d+(\.\d+)?$/.test(expr)) return '<div class="paso-fila">' + ficha(expr, 'val') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Se guarda el valor en la caja.</p>';
@@ -1904,7 +1937,7 @@ self.postMessage({ type: 'ready' });`;
       }
       if ((m = /scanf\s*\(.*&\s*([A-Za-z_]\w*)/.exec(txt)) && Object.prototype.hasOwnProperty.call(d, m[1])) return '<div class="paso-fila">' + ficha('teclado') + flecha + ficha(d[m[1]], 'val') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">El programa espera un dato y lo guarda.</p>';
       if (/^printf\s*\(/.test(txt)) { const nuevo = p.salidaDespues.slice(p.salidaAntes.length); return '<div class="paso-fila">' + ficha(nuevo.replace(/\n/g, '↵') || '(nada)', 'val') + flecha + ficha('pantalla') + '</div><p class="paso-pie">Se escribe en la pantalla.</p>'; }
-      const cam = Object.keys(d).filter((k) => a[k] !== d[k]);
+      const cam = Object.keys(d).filter((k) => cambio(p, k));
       return '<div class="paso-fila">' + ficha(txt) + '</div><p class="paso-pie">' + (cam.length ? 'Cambió: ' + esc(cam.join(', ')) + '.' : 'No cambió ninguna variable.') + '</p>';
     }
     function pinta() {
@@ -1916,13 +1949,13 @@ self.postMessage({ type: 'ready' });`;
       $('pasoNum').textContent = 'paso ' + (pos + 1) + ' de ' + pasos.length;
       let m = '';
       Object.keys(p.despues).forEach((k) => {
-        const cam = p.antes[k] !== p.despues[k];
+        const cam = cambio(p, k);
         m += '<div class="paso-caja' + (cam ? ' cambio' : '') + '"><b>' + esc(k) + '</b><span>' + esc(p.despues[k]) + '</span><small>' + (cam ? 'antes: ' + esc(p.antes[k]) : '') + '</small></div>';
       });
       const mem = $('pasoMem'), nv = Object.keys(p.despues).length;
       mem.innerHTML = m;
       mem.classList.toggle('muchas', nv > 8);
-      $('pasoMemN').textContent = nv > 8 ? nv + ' variables' : '';
+      $('pasoMemN').textContent = (p.fn && p.fn !== 'main' ? 'función ' + p.fn : '') + (nv > 8 ? (p.fn && p.fn !== 'main' ? ' · ' : '') + nv + ' variables' : '');
       // si la caja que cambió quedó fuera de la vista del panel, se lo desplaza (solo el panel, no la ventana)
       const cajaCam = mem.querySelector('.paso-caja.cambio');
       if (cajaCam) { const arr = cajaCam.offsetTop - mem.offsetTop, ab = arr + cajaCam.offsetHeight; if (arr < mem.scrollTop) mem.scrollTop = arr - 8; else if (ab > mem.scrollTop + mem.clientHeight) mem.scrollTop = ab - mem.clientHeight + 8; }
@@ -1943,14 +1976,23 @@ self.postMessage({ type: 'ready' });`;
         cancelled: () => cancelado,
         write(s) { out += s; if (out.length > 20000) cancelado = true; },
         readLine() { if (ent.length) return Promise.resolve(ent.shift()); falto = true; return Promise.resolve(null); },
-        trace(l, v, k) { if (recs.length >= TOPE) { tope = true; cancelado = true; return; } recs.push({ l: l, k: k, v: Object.assign({}, v), out: out }); }
+        trace(l, v, k, fn, tipos) {
+          if (recs.length >= TOPE) { tope = true; cancelado = true; return; }
+          const w = {}; Object.keys(v).forEach((n) => { w[n] = valorVisible(v[n], tipos && tipos[n]); });
+          recs.push({ l: l, k: k, v: w, out: out, fn: fn || '' });
+        }
       };
+      let tardo = false;
+      const reloj = setTimeout(() => { tardo = true; cancelado = true; }, 6000);   // un lazo sin fin que no pasa por ninguna instrucción (for (;;) {}) no se cortaba nunca
       CRT.runProgram(res.js, io).then((r) => {
+        clearTimeout(reloj);
         pasos = [];
-        for (let i = 0; i + 1 < recs.length; i++) if (recs[i].l) pasos.push({ l: recs[i].l, k: recs[i].k, antes: recs[i].v, despues: recs[i + 1].v, salidaAntes: recs[i].out, salidaDespues: recs[i + 1].out });
+        for (let i = 0; i + 1 < recs.length; i++) if (recs[i].l) pasos.push({ l: recs[i].l, k: recs[i].k, antes: recs[i].v, despues: recs[i + 1].v, fnAntes: recs[i].fn, fn: recs[i + 1].fn, salidaAntes: recs[i].out, salidaDespues: recs[i + 1].out });
+        if (!pasos.length && tardo) { toast('El programa no termina: revisa si algún lazo se repite para siempre.'); return; }
         if (!pasos.length) { toast('No hay pasos que mostrar en este programa.'); return; }
         const av = [];
         if (falto) av.push('El programa pidió más datos de los que hay en «Entrada».');
+        if (tardo && !tope) av.push('El programa no terminaba y se detuvo: revisa si algún lazo se repite para siempre.');
         if (tope) av.push('Se muestran solo los primeros ' + TOPE + ' pasos.');
         if (r && r.error) av.push('El programa terminó con un error en la línea ' + (r.line || '?') + '.');
         $('pasoAviso').textContent = av.length ? av.join(' ') : 'Los datos se toman de «Entrada». Usa Siguiente o Reproducir.';
@@ -2025,7 +2067,7 @@ self.postMessage({ type: 'ready' });`;
   }
   function abrirEjemplo(i) {
     const ex = EXAMPLES[i]; if (!ex) return;
-    if (isPristine(ta.value)) { cur.name = nextName(ex.t); cur.code = ex.c; cur.input = ex.e || ''; showProgram(cur, 'c'); }
+    if (isPristine(ta.value)) { cur.name = nextName(ex.t); cur.code = ex.c; cur.input = ex.e || ''; cur.tests = []; cur.t = Date.now(); pruRes = null; showProgram(cur, 'c'); }
     else { newProgram(ex.t, ex.c, ex.e || ''); toast('Ejemplo abierto como programa nuevo; el anterior sigue en "Programas".'); }
     dEj.close();
   }
@@ -2065,10 +2107,10 @@ self.postMessage({ type: 'ready' });`;
       const del = document.createElement('button'); del.type = 'button'; del.className = 'btn mini ico'; del.appendChild(ico('borrar')); del.title = 'Borrar'; del.setAttribute('aria-label', 'Borrar ' + p.name);
       del.addEventListener('click', () => {
         const idx = progs.indexOf(p); if (p === cur) flushSave();
-        progs.splice(idx, 1); borrados.add(p.id);
+        progs.splice(idx, 1); anotarBorrado(p.id, Math.max(Date.now(), p.t));
         if (p === cur) { if (progs.length) showProgram(progs.slice().sort((a, b) => b.t - a.t)[0]); else newProgram(); }
         persist(); renderProgs();
-        toast('Programa borrado.', 'Deshacer', () => { borrados.delete(p.id); progs.splice(Math.min(idx, progs.length), 0, p); persist(); if (dProgs.open) renderProgs(); });
+        toast('Programa borrado.', 'Deshacer', () => { anotarBorrado(p.id, 0); p.t = Date.now(); progs.splice(Math.min(idx, progs.length), 0, p); persist(); if (dProgs.open) renderProgs(); });
       });
       li.appendChild(ob); li.appendChild(rn); li.appendChild(del); ul2.appendChild(li);
     });
@@ -2202,6 +2244,7 @@ self.postMessage({ type: 'ready' });`;
       $('dRecibido').showModal();
     } catch (e) { toast('El enlace del programa no se pudo leer. Pide que te lo manden de nuevo.'); }
   }
+  window.addEventListener('hashchange', recibirEnlace);   // el enlace pegado en una pestaña que ya tiene el editor solo cambia lo que va después del #
   $('recOk').addEventListener('click', () => { if (!recibido) return; newProgram(recibido.name, recibido.code, recibido.input); recibido = null; $('dRecibido').close(); if (guardadoOk) toast('Programa abierto.'); else avisoSinEspacio(); });
 
   /* ---------- exportar e importar todos los programas (.json) ---------- */
@@ -2491,7 +2534,7 @@ self.postMessage({ type: 'ready' });`;
           else msg.textContent = 'Ya tienes la última versión (' + String(j.version).slice(0, 8) + ').';
         } else if (nueva) {
           msg.textContent = 'Instalando…'; flushSave();
-          const prueba = await fetch('index.html', { cache: 'no-store' }); if (!prueba.ok) throw new Error('sin conexión');   // antes de borrar la copia guardada, se comprueba que la nueva se pueda bajar
+          const prueba = await fetch('sw.js', { cache: 'no-store' }); if (!prueba.ok) throw new Error('sin conexión');   // antes de borrar la copia guardada, se comprueba que haya conexión (sw.js nunca está en esa copia; index.html sí, y contestaba aunque no hubiera internet)
           const ks = window.caches ? await caches.keys() : [];
           await Promise.all(ks.filter((k) => /^editor-c-/.test(k)).map((k) => caches.delete(k)));
           const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : [];

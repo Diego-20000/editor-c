@@ -208,7 +208,7 @@
         body = byteOut(typeof arg === 'number' ? arg : (typeof arg === 'bigint' ? Number(BigInt.asUintN(8, arg)) : 63));
       } else if (conv === 's') {
         numeric = false; zero = false;
-        body = typeof arg === 'string' ? arg : String(arg === undefined ? '(null)' : arg);
+        body = typeof arg === 'string' ? tostr(arg) : String(arg === undefined ? '(null)' : arg);
         if (p >= 0) { if (ENC && ulen(body) !== body.length) body = DEC.decode(ENC.encode(body).slice(0, p)); else body = body.slice(0, p); }
       } else if (conv === 'p') {
         numeric = false; body = '0x' + ((typeof arg === 'number' ? arg : 0) >>> 0).toString(16);
@@ -237,7 +237,7 @@
     return out;
   }
   function tostr(x) {
-    if (typeof x === 'string') return x;
+    if (typeof x === 'string') { const z = x.indexOf('\0'); return z < 0 ? x : x.slice(0, z); }   // un texto termina en el primer \0, como en C
     const b = aBytes(x);
     for (let i = 0; i < b.length; i++) if (b[i] > 127) return DEC ? DEC.decode(Uint8Array.from(b)) : String.fromCharCode.apply(null, b);
     return String.fromCharCode.apply(null, b);
@@ -556,7 +556,8 @@
       },
       round(x) { return x < 0 ? -Math.round(-x) : Math.round(x); },
       fmod(a, b) { return a % b; },
-      tr(line, vars, k) { if (io.trace) io.trace(line, vars, k); },
+      fila(m, i, line) { if (!(i >= 0 && i < m.length)) throw new CRuntimeError('índice ' + i + ' fuera del arreglo (va de 0 a ' + (m.length - 1) + ')', line); return m[i]; },
+      tr(line, vars, k, fn, tipos) { if (io.trace) io.trace(line, vars, k, fn, tipos); },
       yield: async function () { await new Promise((res) => setTimeout(res, 0)); if (io.cancelled && io.cancelled()) throw new ExitSignal(-999); },
       rand, srand(s) { nextRand = makeRand(s); return 0; },
       time() { return BigInt(Math.floor(Date.now() / 1000)); },

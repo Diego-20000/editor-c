@@ -15,7 +15,11 @@
   function limpiarCodigo(codigo, info) {
     var lineas = String(codigo == null ? '' : codigo).replace(/\r\n?/g, '\n').split('\n'), i = 0;
     while (i < lineas.length && i < 6 && /^\s*\/\/(?!\s*$)/.test(lineas[i]) && !/^\s*\/\/\s*(main|incluye|calcula|lee|muestra)\b/i.test(lineas[i])) i++;
-    var cuerpo = lineas.slice(i);
+    // la cabecera también puede venir en /* ... */ o después de los #include: se quita ese bloque si trae datos de la persona
+    var DATOS = /\b(nombre|alumn[oa]|apellido|autor[a]?|dni|curso|materia|profesor[a]?|docente|escuela|ciclo lectivo|legajo)\b/i;
+    var resto = lineas.slice(i).join('\n');
+    resto = resto.replace(/^((?:\s*#[^\n]*\n|\s+)*)(\/\*[\s\S]*?\*\/|(?:[ \t]*\/\/[^\n]*(?:\n|$))+)/, function (todo, antes, com) { return DATOS.test(com) ? antes + com.replace(/[^\n]+/g, '') : todo; });
+    var cuerpo = resto.split('\n');
     while (cuerpo.length && /^\s*$/.test(cuerpo[0])) { cuerpo.shift(); i++; }
     if (info) info.quitadas = i;
     return cuerpo.join('\n')
