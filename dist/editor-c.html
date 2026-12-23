@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-qL/thynpwqZH71jN0QS/Ggn75Ne1xMQva00yhLvfnDg=' 'sha256-Nx+6mA+X5BqS4BdS25MwQsoWzOYS959d39uN+0gCZw0=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-2+MHxy+XhJzIe7aL5WRRHRepyiMfILkdgQUKOuEQbdA=' 'sha256-Z2hMjtDh9TqPHGVy7M9Rr9G/A8Oc5KrGeIPKxpnhg00=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-GC/3Tof3VrRRmrc6FYAltpjhYACKIAdxAsD1+bJP+MI=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-AfMHub5f6wvQCQYCa2yduoe5/1cN0/m08M553ItZrEw=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-nPhvhiQq50TGCK2BnqEefvg4WpZukfHe6S8KsTYYXyk='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-qL/thynpwqZH71jN0QS/Ggn75Ne1xMQva00yhLvfnDg=' 'sha256-Nx+6mA+X5BqS4BdS25MwQsoWzOYS959d39uN+0gCZw0=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-2+MHxy+XhJzIe7aL5WRRHRepyiMfILkdgQUKOuEQbdA=' 'sha256-Z2hMjtDh9TqPHGVy7M9Rr9G/A8Oc5KrGeIPKxpnhg00=' 'sha256-bk3i+2TjwkdWBUUu58Q38UuYPpTs6GkK/vw7efWYTOg=' 'sha256-rapBcmSxJWEYzDPwxSbaheC8r6U+su2/VUXDW5xDEXU=' 'sha256-D5eNFhJM5caNHsqiKB7XBhlV8Y/ARxp5llSr91wXSdw=' 'sha256-AfMHub5f6wvQCQYCa2yduoe5/1cN0/m08M553ItZrEw=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-fH3pzPZEqOHdOWJa6eukBu4POjrQijpvuxPNebkIe10='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>Editor C</title>
@@ -282,7 +282,8 @@ dialog > .group { margin-top: 12px; }
 @media (min-width: 1100px) {
   .brand { margin-right: 20px; }
   .actions { display: contents; }
-  .menu { flex: 0 0 100%; }
+  .menu { flex: 0 0 100%; gap: 2px; }
+  .menu .btn { padding: 0 6px; }
 }
 @media (max-width: 1099px) {
   .more { display: block; }
@@ -7750,7 +7751,7 @@ window.KB_DATA={"errores":[{"id":"ARR-001","categoria":"arreglos y textos","nomb
    Vacío = el botón abre el redactor sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: 'de7247990367' };
+  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: '5534724c116f' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);
