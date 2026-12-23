@@ -27,7 +27,7 @@ for (const f of ['lecciones.json', 'ayuda.json']) revisar('kb/' + f, Array.from(
 for (const f of ['NOMBRES', 'PUNTUACION', 'LITERALES', 'OPERADORES', 'BIBLIOTECA']) revisar('kb/nuevo/' + f + '.json', Array.from(textos(JSON.parse(fs.readFileSync(path.join(ROOT, 'kb', 'nuevo', f + '.json'), 'utf8')))).join('\n'));
 // en el código solo se miran los textos entre comillas (los comentarios y nombres internos no los lee el alumno)
 const LIT = /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g;
-for (const f of ['app.js', 'compiler.js', 'kb.js', 'runtime.js', 'compartir.js', 'nombres.js', 'examples.js']) revisar('src/' + f, (fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').match(LIT) || []).join('\n'));
+for (const f of ['app.js', 'compiler.js', 'kb.js', 'runtime.js', 'compartir.js', 'nombres.js', 'examples.js', 'ejercicios.js']) revisar('src/' + f, (fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').match(LIT) || []).join('\n'));
 revisar('src/template.html', fs.readFileSync(path.join(ROOT, 'src', 'template.html'), 'utf8'));
 for (const f of ['README.md', 'docs/PARA_DOCENTES.md']) revisar(f, fs.readFileSync(path.join(ROOT, f), 'utf8'));
 console.log((total - fallas) + '/' + total + ' archivos sin voseo');

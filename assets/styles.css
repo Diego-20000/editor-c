@@ -385,6 +385,8 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); }
 .exrow:hover { background: var(--fill); }
 .exrow b { font: 600 16px var(--ui); }
 .exrow span { font: 13px/1.35 var(--ui); color: var(--muted); }
+#ejList .exrow { flex: none; }
+#ejList .exrow span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .nbdet { white-space: pre-line; }
 .nbaqui { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: var(--fill); }
 .nbocas { margin: 8px 0; }

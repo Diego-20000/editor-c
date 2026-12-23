@@ -75,9 +75,11 @@
   /* ---------- programas guardados ---------- */
   const MAX_PRUEBAS = 30;
   // pruebas guardadas con un programa: [{ n: nombre, i: entrada, e: lo que debería mostrar (si el alumno lo escribió) }]
+  // las de un ejercicio del libro llevan además ej (se comparan con revisaEjercicio), x, libre y todo (ver src/ejercicios.js)
   function pruLimpiar(t) {
     if (!Array.isArray(t)) return undefined;
-    const l = t.filter((x) => x && typeof x === 'object' && typeof x.i === 'string').slice(0, MAX_PRUEBAS).map((x) => Object.assign({ n: nombreLimpio(x.n, 40), i: x.i.slice(0, 5000) }, typeof x.e === 'string' && x.e.trim() ? { e: x.e.slice(0, 2000) } : {}));
+    const l = t.filter((x) => x && typeof x === 'object' && typeof x.i === 'string').slice(0, MAX_PRUEBAS).map((x) => Object.assign({ n: nombreLimpio(x.n, 40), i: x.i.slice(0, 5000) }, typeof x.e === 'string' && x.e.trim() ? { e: x.e.slice(0, 2000) } : {},
+      x.ej && typeof x.e === 'string' && x.e.trim() ? { ej: 1 } : {}, x.ej && Array.isArray(x.x) ? { x: x.x.filter((v) => typeof v === 'string' && v.trim()).slice(0, 10).map((v) => v.slice(0, 60)) } : {}, x.ej && x.libre ? { libre: 1 } : {}, x.ej && x.todo ? { todo: 1 } : {}));
     return l.length ? l : undefined;
   }
   // un programa guardado: solo los campos conocidos, cada uno con su tipo (lo demás se descarta)
@@ -1758,10 +1760,71 @@ self.postMessage({ type: 'ready' });`;
     }
     return null;
   }
+  /* Ejercicios del libro: se mira lo que el programa escribe después del último dato (o toda la salida, si la prueba lo dice), sin
+     distinguir mayúsculas ni tildes, y los números por su valor: 2048, 2048.0 y 2048.00 valen igual; 13.43 acepta 13.428571.
+     p.x es lo que no puede aparecer (el otro mensaje). Devuelve null si está bien, { falta } o { sobra }. */
+  function revisaEjercicio(p, salida) {
+    const llano = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[ \t\r]+/g, ' ').trim();
+    const esNum = (t) => /^-?\d+(\.\d+)?$/.test(t);
+    const numeros = (s) => {
+      const re = /-?\d+(\.\d+)?/g, l = []; let m;
+      while ((m = re.exec(s))) {
+        let i = m.index, t = m[0];
+        if (t[0] === '-' && /[\p{L}\p{N}_)]$/u.test(s.slice(0, i))) { i++; t = t.slice(1); }
+        const antes = s.slice(0, i);
+        if (!/[\p{L}_]$/u.test(antes) && !/\d[.,]$/.test(antes)) l.push({ v: Number(t), i, j: i + t.length });
+      }
+      return l;
+    };
+    const texto = (s, t, desde) => {
+      for (let k = s.indexOf(t, desde); k >= 0; k = s.indexOf(t, k + 1)) {
+        if (!(/^[\p{L}\p{N}]/u.test(t) && /[\p{L}\p{N}]$/u.test(s.slice(0, k))) && !(/[\p{L}\p{N}]$/u.test(t) && /^[\p{L}\p{N}]/u.test(s.slice(k + t.length)))) return k;
+      }
+      return -1;
+    };
+    const todo = String(salida).split('\n').map(llano).join('\n'), usados = [];
+    const libre = (i, j) => usados.every((u) => j <= u[0] || i >= u[1]);
+    let desde = 0;
+    for (const ren of String(p.e).split('\n').map((l) => l.trim()).filter(Boolean)) {
+      const t = llano(ren); let hay = null;
+      if (esNum(t)) {
+        const d = (t.split('.')[1] || '').length, margen = (d ? 0.5 * Math.pow(10, -d) : 0) + 1e-9;
+        hay = numeros(todo).find((n) => n.i >= desde && libre(n.i, n.j) && Math.abs(n.v - Number(t)) <= margen);
+      } else {
+        let k = texto(todo, t, desde); while (k >= 0 && !libre(k, k + t.length)) k = texto(todo, t, k + 1);
+        if (k >= 0) hay = { i: k, j: k + t.length };
+      }
+      if (!hay) return { falta: ren };
+      usados.push([hay.i, hay.j]); if (!p.libre) desde = hay.j;
+    }
+    // lo que no va en este caso, sin contar lo que está dentro de algo que ya coincidió
+    const fuera = (i, j) => usados.every((u) => i < u[0] || j > u[1]);
+    const renglon = (i) => { const a = todo.lastIndexOf('\n', i - 1) + 1, b = todo.indexOf('\n', i); return { a, t: todo.slice(a, b < 0 ? todo.length : b) }; };
+    // la forma de los renglones de los resultados («multiplo de 7: #»), para reconocer otro resultado de más con la misma forma
+    const forma = (r, n) => r.t.slice(0, n.i - r.a) + '#' + r.t.slice(n.j - r.a);
+    const formas = usados.map((u) => forma(renglon(u[0]), { i: u[0], j: u[1] }));
+    for (const no of p.x || []) {
+      const t = llano(no);
+      if (esNum(t)) {   // un número de más cuenta si está solo, en un renglón sin palabras o con la forma de un resultado (un título con los datos no)
+        const mal = numeros(todo).some((n) => {
+          if (n.v !== Number(t) || !fuera(n.i, n.j)) return false;
+          const r = renglon(n.i);
+          return numeros(r.t).length === 1 || !/\p{L}/u.test(r.t) || formas.indexOf(forma(r, n)) >= 0;
+        });
+        if (mal) return { sobra: no };
+      } else for (let k = texto(todo, t, 0); k >= 0; k = texto(todo, t, k + 1)) if (fuera(k, k + t.length)) return { sobra: no };
+    }
+    return null;
+  }
   // { ok, txt } de una prueba con resultado esperado; null si el alumno no escribió ninguno
   function pruVeredicto(p, r) {
     if (!p.e || !p.e.trim()) return null;
     if (r.estado !== 'ok') return { ok: false, txt: 'No se puede comparar: la prueba no terminó.' };
+    if (p.ej) {
+      const m = revisaEjercicio(p, (p.todo ? r.sal : r.cola) || '');
+      if (!m) return { ok: true, txt: 'Coincide: apareció lo que pide el ejercicio.' };
+      return { ok: false, txt: 'No coincide: ' + (m.falta !== undefined ? 'no apareció «' + m.falta + '».' : 'apareció «' + m.sobra + '», que no va en este caso.') };
+    }
     const f = loQueFalta(p.e, r.sal || '');
     return f === null ? { ok: true, txt: 'Coincide: apareció lo que esperabas.' } : { ok: false, txt: 'No coincide: no apareció «' + (f.length > 60 ? f.slice(0, 60) + '…' : f) + '».' };
   }
@@ -1769,17 +1832,17 @@ self.postMessage({ type: 'ready' });`;
     return new Promise((resolve) => {
       let w; try { w = makeWorker(); } catch (e) { resolve({ estado: 'sin', out: '' }); return; }
       const q = String(entrada).replace(/\r\n?/g, '\n'), lineas = q.trim() ? q.replace(/\n$/, '').split('\n') : [];
-      let out = '', sal = '', fin = false, t = null;   // out: como se ve en la consola, con lo tecleado; sal: solo lo que escribió el programa
-      const cerrar = (r) => { if (fin) return; fin = true; r.sal = sal; clearTimeout(t); w.terminate(); resolve(r); };
+      let out = '', sal = '', cola = '', fin = false, t = null;   // out: como se ve en la consola, con lo tecleado; sal: solo lo que escribió el programa; cola: desde el último dato pedido
+      const cerrar = (r) => { if (fin) return; fin = true; r.sal = sal; r.cola = cola; clearTimeout(t); w.terminate(); resolve(r); };
       t = setTimeout(() => cerrar({ estado: 'tiempo', out }), 8000);
       w.onerror = () => cerrar({ estado: 'sin', out });
       w.onmessage = (ev) => {
         const m = ev.data;
         if (m.type === 'ready') w.postMessage({ type: 'run', src });
         else if (m.type === 'compiled') { if (m.res.errors.length) cerrar({ estado: 'compila', out: '', errs: m.res.errors }); }
-        else if (m.type === 'out') { out += m.s; sal += m.s; if (out.length > 20000) cerrar({ estado: 'larga', out: out.slice(0, 20000) }); }
+        else if (m.type === 'out') { out += m.s; sal += m.s; cola += m.s; if (out.length > 20000) cerrar({ estado: 'larga', out: out.slice(0, 20000) }); }
         else if (m.type === 'cap') cerrar({ estado: 'larga', out });
-        else if (m.type === 'need') { sal += '\n'; if (lineas.length) { const l = lineas.shift(); out += l + '\n'; w.postMessage({ type: 'line', s: l }); } else w.postMessage({ type: 'eof' }); }
+        else if (m.type === 'need') { sal += '\n'; cola = ''; if (lineas.length) { const l = lineas.shift(); out += l + '\n'; w.postMessage({ type: 'line', s: l }); } else w.postMessage({ type: 'eof' }); }
         else if (m.type === 'done') { const r = m.res || {}; cerrar(r.error ? { estado: 'falla', out, linea: r.line } : { estado: 'ok', out, code: r.code === undefined || r.code === null ? 0 : r.code }); }
       };
     });
@@ -1812,6 +1875,7 @@ self.postMessage({ type: 'ready' });`;
     const ls = $('pruList'); ls.textContent = '';
     const T = pruTests(), fresca = !!(pruRes && pruRes.code === ta.value && pruRes.items.length === T.length);
     $('pruVacio').hidden = T.length > 0;
+    $('pruEj').hidden = !T.some((p) => p.ej);
     $('pruRun').disabled = !T.length; $('pruShot').disabled = !T.length;
     T.forEach((p, i) => {
       const li = el('li', 'pru');
@@ -1826,10 +1890,11 @@ self.postMessage({ type: 'ready' });`;
       en.addEventListener('input', () => { p.i = en.value; if (pruRes) { pruRes = null; li.querySelectorAll('.pruout').forEach((n) => n.remove()); $('pruList').querySelectorAll('.pruver').forEach((n) => { n.hidden = true; }); $('pruEstado').textContent = ''; } persist(); });
       const es = el('textarea'); es.rows = Math.min(6, Math.max(2, (p.e || '').split('\n').length)); es.value = p.e || ''; es.maxLength = 2000; es.spellcheck = false; es.placeholder = 'Por ejemplo: El promedio es 7.50'; es.setAttribute('aria-label', 'Qué debería mostrar la prueba ' + (i + 1));
       const chip = el('p', 'pruver'); chip.setAttribute('role', 'status');
+      if (p.ej) { en.readOnly = true; es.readOnly = true; }
       const ver = () => { const v = fresca && pruRes ? pruVeredicto(p, pruRes.items[i]) : null; chip.hidden = !v; if (v) { chip.className = 'pruver ' + (v.ok ? 'ok' : 'er'); chip.textContent = (v.ok ? '✓ ' : '✗ ') + v.txt; } };
       es.addEventListener('input', () => { if (es.value.trim()) p.e = es.value; else delete p.e; ver(); if (pruRes) $('pruEstado').textContent = pruResumen(); persist(); });
       const dos = el('div', 'prudos'), lE = el('label'), lS = el('label');
-      lE.appendChild(el('span', '', 'Entrada')); lE.appendChild(en); lS.appendChild(el('span', '', 'Debería mostrar (opcional)')); lS.appendChild(es);
+      lE.appendChild(el('span', '', 'Entrada')); lE.appendChild(en); lS.appendChild(el('span', '', p.ej ? 'Debería mostrar' : 'Debería mostrar (opcional)')); lS.appendChild(es);
       dos.appendChild(lE); dos.appendChild(lS); li.appendChild(dos); li.appendChild(chip); ver();
       if (fresca) {
         const r = pruRes.items[i], pre = el('pre', 'pruout' + (r.estado === 'ok' ? '' : ' er'));
@@ -2155,6 +2220,50 @@ self.postMessage({ type: 'ready' });`;
     dEj.close();
   }
   $('exBtn').addEventListener('click', () => { $('more').open = matchMedia('(min-width: 1100px)').matches; pintarEjemplos(); dEj.showModal(); });
+
+  /* ---------- ejercicios del libro: enunciado en un comentario y sus pruebas cargadas (src/ejercicios.js) ---------- */
+  const dEjer = $('dEjer');
+  let ejTema = 'Todos';
+  // parte un renglón largo en varios, sin cortar palabras
+  function enRenglones(t, ancho) {
+    return String(t).split('\n').map((l) => {
+      const s = []; let r = '';
+      l.split(' ').forEach((w) => { if (r && (r + ' ' + w).length > ancho) { s.push(r); r = w; } else r = r ? r + ' ' + w : w; });
+      s.push(r); return s.join('\n');
+    }).join('\n');
+  }
+  function pintarEjercicios() {
+    const temas = []; EJERCICIOS.forEach((e) => { if (temas.indexOf(e.g) < 0) temas.push(e.g); });
+    const chips = $('ejChips'); chips.textContent = '';
+    ['Todos'].concat(temas).forEach((t) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chipbtn'; b.textContent = t; b.setAttribute('aria-pressed', t === ejTema ? 'true' : 'false');
+      b.addEventListener('click', () => { ejTema = t; pintarEjercicios(); });
+      chips.appendChild(b);
+    });
+    const lista = $('ejList'); lista.textContent = ''; lista.scrollTop = 0;
+    let sub = '';
+    EJERCICIOS.forEach((e, i) => {
+      if (ejTema !== 'Todos' && ejTema !== e.g) return;
+      if (e.s !== sub) { sub = e.s; const h = document.createElement('h3'); h.textContent = sub; lista.appendChild(h); }
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'exrow';
+      const a = document.createElement('b'); a.textContent = e.t + ' · ' + e.d;
+      const s = document.createElement('span'); s.textContent = e.q.replace(/\s+/g, ' ');
+      b.appendChild(a); b.appendChild(s); b.addEventListener('click', () => abrirEjercicio(i)); lista.appendChild(b);
+    });
+  }
+  function abrirEjercicio(i) {
+    const ej = EJERCICIOS[i]; if (!ej) return;
+    flushSave(); pruRes = null; dEjer.close();
+    // si ya lo había empezado, se abre ese programa con lo que escribió
+    const ya = progs.find((p) => p.name === ej.t && (p.tests || []).some((t) => t.ej));
+    if (ya) { if (ya !== cur) showProgram(ya, 'c'); toast('Ya lo habías empezado: se abrió tu programa.'); return; }
+    const code = headerText() + '\n\n/* ' + ej.t + ': ' + ej.d + '\n\n' + enRenglones(ej.q, 72) + '\n*/\n\n#include <stdio.h>\n\nint main() {\n    \n}\n';
+    const tests = pruLimpiar(ej.p.map((p) => Object.assign({}, p)));
+    if (isPristine(ta.value)) { cur.name = nextName(ej.t); cur.code = code; cur.input = ''; cur.tests = tests; cur.auto = false; cur.t = Date.now(); showProgram(cur, 'c'); }
+    else { const p = newProgram(ej.t, code, ''); p.tests = tests; persist(); }
+    toast('Cuando el programa esté listo: «Pruebas» → «Ejecutar todas».');
+  }
+  $('ejBtn').addEventListener('click', () => { $('more').open = matchMedia('(min-width: 1100px)').matches; pintarEjercicios(); dEjer.showModal(); });
 
   /* ---------- lista de programas ---------- */
   const dProgs = $('dProgs');
