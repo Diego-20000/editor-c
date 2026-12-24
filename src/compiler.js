@@ -1336,6 +1336,7 @@
       const parts = [];
       const hoist = d.static && !global && !inFor;
       for (const v of d.vars) {
+        if (v.init) each(v.init, (x) => { if (x.k === 'call' && x.name === v.name) x.tapada = true; });   // int suma = suma(1, 2): en C la variable ya existe ahí y tapa a la función
         const js = hoist ? 'v_' + v.name + '$s' + (++this.sid) : ((!global && this.lookup(v.name)) ? 'v_' + v.name + '$o' + (++this.sid) : 'v_' + v.name);
         if (v.ptr && !v.dims.length) {
           const alias = v.init && v.init.k === 'id' ? this.lookup(v.init.name) : null;
@@ -1813,7 +1814,8 @@
       const args = n.args;
       const usr = this.funcs.get(name);
       const vv = this.lookup(name);
-      if (vv && !vv.array && vv.scalar && usr) { this.err("'" + name + "' es una variable en este lugar y tapa a la función del mismo nombre: no se la puede llamar. Cambia el nombre de la variable", n.line, 'FUN-027'); args.forEach((a) => { if (a.k !== 'str') this.expr(a); }); return { c: '0', t: usr.ret === 'void' ? 'void' : usr.ret }; }
+      const deC = !usr && /^(sqrt|pow|fabs|abs|floor|ceil|round|trunc|sin|cos|tan|log|log10|exp|fmod|rand|time|strlen|strcmp|toupper|tolower|getchar)$/.test(name);
+      if ((n.tapada || (vv && !vv.array && vv.scalar)) && (usr || deC)) { this.err("'" + name + "' es una variable en este lugar y tapa a la función del mismo nombre: no se la puede llamar. Cambia el nombre de la variable", n.line, 'FUN-027'); args.forEach((a) => { if (a.k !== 'str') this.expr(a); }); return { c: '0', t: usr ? usr.ret : 'double' }; }
       if (usr && usr.node) return this.callUser(n, name, args);
       this.needInclude(name, n.line);
       const MATH1 = { sqrt: 'Math.sqrt', fabs: '$.fabs', floor: 'Math.floor', ceil: 'Math.ceil', round: '$.round', trunc: 'Math.trunc', sin: 'Math.sin', cos: 'Math.cos', tan: 'Math.tan', asin: '$.asin', acos: '$.acos', atan: 'Math.atan', exp: 'Math.exp', log: 'Math.log', log10: '$.log10', log2: 'Math.log2', cbrt: 'Math.cbrt', sinh: 'Math.sinh', cosh: 'Math.cosh', tanh: 'Math.tanh', asinh: 'Math.asinh', acosh: 'Math.acosh', atanh: 'Math.atanh', exp2: '((x)=>Math.pow(2,x))', expm1: 'Math.expm1', log1p: 'Math.log1p' };
