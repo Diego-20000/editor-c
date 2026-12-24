@@ -328,7 +328,15 @@
       if (i >= dst.length) throw new CRuntimeError('scanf("%c") con ancho guarda más letras que las ' + dst.length + ' posiciones del arreglo (en C esto sobrescribe la memoria de otras variables)', line);
       dst[i] = sb(c);
     }
-    async function scanf(fmt, refs, types, line) {
+    // scanf esperaba un número y encontró otra cosa: se avisa una vez, y solo si el programa no mira lo que scanf devuelve
+    let avisado = false;
+    function noLeyo(suelto, entero) {
+      if (!suelto || avisado || !io.noLeyo) return;
+      avisado = true; let t = buf.slice(pos).split(/\s/)[0].slice(0, 60);
+      if (DEC) t = new TextDecoder().decode(Uint8Array.from(binBytes(t))).replace(/\ufffd+$/, '');
+      io.noLeyo({ t: t.length > 20 ? t.slice(0, 20) + '…' : t, entero });
+    }
+    async function scanf(fmt, refs, types, line, suelto) {
       fmt = aBin(fmt);   // el formato también son bytes: los literales y los %[...] con letras acentuadas se comparan byte a byte
       let count = 0, ri = 0, i = 0;
       const n = fmt.length;
@@ -396,7 +404,7 @@
             const rest = buf.slice(pos);
             const re = (sp === 'x' || sp === 'X') ? /^[+-]?(0[xX])?[0-9a-fA-F]+/ : (sp === 'o' ? /^[+-]?[0-7]+/ : (sp === 'i' ? /^[+-]?(0[xX][0-9a-fA-F]+|0[0-7]*|[1-9][0-9]*)/ : /^[+-]?[0-9]+/));
             const m = re.exec(rest.slice(0, isFinite(maxw) ? maxw : undefined));
-            if (!m) { if (/^[+-]/.test(rest) && maxw >= 1) pos += 1; return count; }
+            if (!m) { noLeyo(suelto, true); if (/^[+-]/.test(rest) && maxw >= 1) pos += 1; return count; }
             pos += m[0].length;
             let txt = m[0], neg = false;
             if (txt[0] === '+' || txt[0] === '-') { neg = txt[0] === '-'; txt = txt.slice(1); }
@@ -416,7 +424,7 @@
             if (c0 < 0) return count === 0 ? -1 : count;
             const rest = buf.slice(pos);
             const m = /^[+-]?(0[xX]([0-9a-fA-F]+\.?[0-9a-fA-F]*|\.[0-9a-fA-F]+)([pP][+-]?\d+)?|\d+\.?\d*([eE][+-]?\d+)?|\.\d+([eE][+-]?\d+)?|inf(inity)?|nan)/i.exec(rest.slice(0, isFinite(maxw) ? maxw : undefined));
-            if (!m) { if (/^[+-]/.test(rest) && maxw >= 1) pos += 1; return count; }
+            if (!m) { noLeyo(suelto, false); if (/^[+-]/.test(rest) && maxw >= 1) pos += 1; return count; }
             // «0x» sin ningún dígito hexadecimal: glibc lo consume y la lectura falla (no lee un 0)
             { const sinDig = /^[+-]?0[xX](?![0-9a-fA-F.])/.exec(rest); if (sinDig && sinDig[0].length <= maxw) { pos += sinDig[0].length; return count; } }
             pos += m[0].length;

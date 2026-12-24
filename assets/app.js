@@ -1326,6 +1326,7 @@ self.onmessage = async (ev) => {
         if (s.length > room) { pend += s.slice(0, Math.max(0, room)); sent = CAP; capped = true; flush(); self.postMessage({ type: 'cap' }); throw new CRT.ExitSignal(-999); }
         sent += s.length; pend += s; if (tocaEnviar(s)) flush();
       },
+      noLeyo(d) { self.postMessage({ type: 'noleyo', d }); },
       readLine() { flush(); self.postMessage({ type: 'need' }); return new Promise((r) => { resolver = r; }); }
     };
     const r = await CRT.runProgram(res.js, io);
@@ -1356,6 +1357,7 @@ self.postMessage({ type: 'ready' });`;
     slowShown = true;
     $('slowTxt').textContent = phase === 'compiling'
       ? 'Sigue compilando. Si tarda demasiado, aprieta Detener.'
+      : malDato ? 'El programa esperaba un número y encontró «' + malDato.t + '»: puede estar intentando leerlo una y otra vez. Aprieta Detener.'
       : 'El programa sigue ejecutándose. Si no lo esperabas, puede haber un lazo infinito: aprieta Detener.';
     slowEl.hidden = false;
   }
@@ -1378,23 +1380,32 @@ self.postMessage({ type: 'ready' });`;
     const compiling = phase === 'compiling';
     resetRun(); removeInput();
     if (!endsWithNewline()) appendText('\n');
-    appendText(compiling ? '— Compilación detenida por el usuario —\n' : '— Detenido por el usuario —\n', 'dim'); setStatus('Detenido');
+    appendText(compiling ? '— Compilación detenida por el usuario —\n' : '— Detenido por el usuario —\n', 'dim'); if (!compiling) decirMalDato(); setStatus('Detenido');
   }
   stopBtn.addEventListener('click', stop);
   function send(msg) { act(); if (main) { if (msg.type === 'line') main.send(msg.s); else main.send(null); } else if (worker) worker.postMessage(msg); }
+
+  // el programa esperaba un número y le escribieron otra cosa: en C no pasa nada visible, y es la causa de muchos resultados raros y lazos sin fin
+  let malDato = null;
+  function decirMalDato() {
+    if (!malDato) return;
+    const d = malDato; malDato = null;
+    appendText(d.entero && /^[.,]\d/.test(d.t) ? '— El programa esperaba un número entero: la parte «' + d.t + '» quedó sin leer —\n'
+      : '— El programa esperaba un número y encontró «' + d.t + '»: no lo pudo leer y la variable quedó como estaba —\n', 'dim');
+  }
 
   let lastRes = null;
   function finish(r) {
     resetRun(); removeInput();
     if (!endsWithNewline()) appendText('\n');
-    if (r.stopped) { appendText('— Detenido por el usuario —\n', 'dim'); setStatus('Detenido'); return; }
+    if (r.stopped) { appendText('— Detenido por el usuario —\n', 'dim'); decirMalDato(); setStatus('Detenido'); return; }
     if (r.error) {
       appendText('Error al ejecutar: el programa falló' + (nivelAyuda >= 2 && r.line ? ' en la línea ' + r.line : '') + '.\n', 'er');
       showDiag(lastRes, { line: r.line, msg: r.error });
-      setStatus('Error al ejecutar', 'err');
+      decirMalDato(); setStatus('Error al ejecutar', 'err');
     } else {
       const c = r.code === undefined || r.code === null ? 0 : r.code;
-      finEspera();
+      decirMalDato(); finEspera();
       const seg = fmtSeg(Math.max(0, performance.now() - tRun0 - tEspera));
       // la línea queda oculta dentro de la salida (para copiar y capturar) y se muestra abajo de todo
       const fin = '— Programa terminado · código de salida ' + c + ' · ' + seg + ' —';
@@ -1406,7 +1417,7 @@ self.postMessage({ type: 'ready' });`;
   function capped() {
     resetRun(); removeInput();
     if (!endsWithNewline()) appendText('\n');
-    appendText('— Salida cortada: demasiado texto (¿lazo infinito?) —\n', 'er'); setStatus('Detenido', 'err');
+    appendText('— Salida cortada: demasiado texto (¿lazo infinito?) —\n', 'er'); decirMalDato(); setStatus('Detenido', 'err');
   }
   // ayuda 1: solo el tipo general; ayuda 2: además el número de línea
   function mensajeNoCompilo(errs) {
@@ -1466,10 +1477,11 @@ self.postMessage({ type: 'ready' });`;
     const flush = () => { if (pend) { const t = pend; pend = ''; act(); appendText(t); } };
     const io = {
       cancelled: () => { flush(); return cancelled; },
+      noLeyo(d) { malDato = d; },
       write(s) {
         if (cancelled) return;
         pend += s; size += s.length;
-        if (size > CAP) { cancelled = true; flush(); appendText('\n— Salida cortada: demasiado texto (¿lazo infinito?) —\n', 'er'); }
+        if (size > CAP) { cancelled = true; flush(); appendText('\n— Salida cortada: demasiado texto (¿lazo infinito?) —\n', 'er'); decirMalDato(); }
       },
       readLine() { flush(); const l = nextPreset(); if (l !== null) { avisoComa(l); return Promise.resolve(l); } showInput(); return new Promise((r) => { resolver = r; }); }
     };
@@ -1487,7 +1499,7 @@ self.postMessage({ type: 'ready' });`;
   let ejecutado = null;   // { code, input } con los que salió lo que muestra la consola
   const salidaVieja = () => !!ejecutado && out.childNodes.length > 0 && (ejecutado.code !== ta.value || ejecutado.input !== inTxt.value);
   function run() {
-    comaAvisada = false; ejecutado = { code: ta.value, input: inTxt.value };
+    comaAvisada = false; malDato = null; ejecutado = { code: ta.value, input: inTxt.value };
     tRun0 = performance.now(); tEspera = 0; tEsperaIni = 0;
     resetRun();
     removeInput(); clearConsole(); clearProblems();
@@ -1515,6 +1527,7 @@ self.postMessage({ type: 'ready' });`;
         act(); appendText(m.s);
         if (total > CAP) capped();
       } else if (m.type === 'cap') capped();
+      else if (m.type === 'noleyo') malDato = m.d;
       else if (m.type === 'need') {
         act(); const l = nextPreset();
         if (l !== null) w.postMessage({ type: 'line', s: l }); else showInput();

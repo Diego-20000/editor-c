@@ -36,6 +36,7 @@ paso "Ayuda completa (¿qué es?)"       300 node test/ayuda-completa.test.js
 paso "Español neutro (sin voseo)"       120 node test/neutro.test.js
 paso "Resultado esperado de las pruebas" 30 node test/coincide.test.js
 paso "Paso a paso hace lo mismo que Ejecutar" 60 node test/traza.test.js
+paso "Letras donde va un número"         60 node test/entrada.test.js
 paso "Ordenar código (forma, no contenido)" 300 node test/ordenar.test.js
 paso "Seguridad (motor y datos)"     300 node test/seguridad.test.js
 paso "App de escritorio (servidor y actualizador)" 120 node test/app.test.js

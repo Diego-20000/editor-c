@@ -1086,6 +1086,7 @@
         case 'decl': return this.declCode(s, false);
         case 'expr': {
           const ek = s.e.k;
+          if (ek === 'call' && s.e.name === 'scanf') s.e.suelto = true;   // nadie mira cuántos datos leyó: si no puede leer, el editor lo avisa
           if (ek === 'id' && this.funcs.has(s.e.name) && !this.lookup(s.e.name)) { this.warn("'" + s.e.name + "' es una función: sin paréntesis no se llama y la instrucción no hace nada. ¿Faltan los '()'?", s.line, 'FUN-037'); return ';'; }
           if ((ek === 'bin' || ek === 'un' || ek === 'id' || ek === 'num' || ek === 'cond' || ek === 'idx') && !this.hasSideEffect(s.e)) {
             if (ek === 'bin' && s.e.op === '==') this.warn("esta instrucción compara pero no guarda el resultado: no hace nada. ¿Querías asignar con '='?", s.line, 'CTL-043');
@@ -2077,7 +2078,7 @@
         types.push(JSON.stringify(lv.t));
       });
       this.scanfPend = specs.length > 0 && !/\s$/.test(fmt) ? true : this.scanfPend;
-      const sc = '(await $.scanf(' + JSON.stringify(fmt) + ',[' + refs.join(',') + '],[' + types.join(',') + '],' + n.line + '))';
+      const sc = '(await $.scanf(' + JSON.stringify(fmt) + ',[' + refs.join(',') + '],[' + types.join(',') + '],' + n.line + (n.suelto ? ',1' : '') + '))';
       return { c: pres.length ? '(' + pres.reverse().join(',') + ',' + sc + ')' : sc, t: 'int' };
     }
   }
