@@ -540,7 +540,8 @@
       "sale 0",
       "sale un numero raro",
       "mostrar decimal",
-      "mostrar entero"
+      "mostrar entero",
+      "cuantos decimales muestra"
     ]
   },
   {
@@ -570,7 +571,9 @@
       "& en scanf",
       "scanf se cierra",
       "scanf no anda",
-      "por que el &"
+      "por que el &",
+      "no me toma el scanf",
+      "el scanf no toma el dato"
     ]
   },
   {
@@ -610,7 +613,11 @@
       "leer decimal",
       "leer double",
       "no anda scanf",
-      "scanf lee mal"
+      "scanf lee mal",
+      "leer un numero",
+      "pedir un numero",
+      "ingresar un numero",
+      "leer un dato"
     ]
   },
   {
@@ -678,7 +685,9 @@
       "scanf falla",
       "se rompe si escribo una letra",
       "validar entrada",
-      "se queda loco si escribo una letra"
+      "se queda loco si escribo una letra",
+      "validar un dato",
+      "controlar que ingrese bien"
     ]
   },
   {
@@ -1085,7 +1094,10 @@
       "0 < a < 10",
       "rango",
       "entre dos valores",
-      "comparacion doble"
+      "comparacion doble",
+      "edad entre dos valores",
+      "numero entre dos numeros",
+      "entre 18 y 26"
     ]
   },
   {
@@ -1319,7 +1331,11 @@
       "el mas grande",
       "el mayor da 0",
       "maximo con negativos",
-      "mayor y menor"
+      "mayor y menor",
+      "el mayor de varios numeros",
+      "el mayor de tres numeros",
+      "cual es el mayor",
+      "numero mas grande"
     ]
   },
   {
@@ -1474,7 +1490,10 @@
       "no compila en otra pc",
       "programiz",
       "onlinegdb",
-      "pausa"
+      "pausa",
+      "se cierra solo",
+      "se cierra la ventana",
+      "no me deja ver el resultado"
     ]
   },
   {

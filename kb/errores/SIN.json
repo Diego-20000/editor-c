@@ -9,7 +9,7 @@
   "entrada": "",
   "que_dice_gcc": "archivo.c:4: error: expected '=', ',', ';', 'asm' or '__attribute__' before 'A'",
   "mensaje_editor": "Línea 3: a la declaración de A le falta el ; del final. Cada declaración termina con punto y coma.",
-  "explicacion": "El punto y coma le dice a C dónde termina una instrucción o una declaración. El salto de línea no cumple esa función: para C, todo puede estar en una sola línea. Por eso el compilador avisa recién cuando ve algo raro en la línea que sigue.",
+  "explicacion": "El punto y coma le dice a C dónde termina una instrucción o una declaración. El salto de línea no cumple esa función: para C, todo puede estar en una sola línea. Por eso el compilador avisa solo cuando ve algo raro en la línea que sigue.",
   "como_arreglarlo": "Mira la declaración que está justo antes de la línea que marca el compilador y agrégale el ; final.",
   "pistas": [
    "Fíjate cómo terminan las líneas que declaran variables.",
@@ -150,7 +150,7 @@
   "entrada": "",
   "que_dice_gcc": "archivo.c:4: error: expected ')' before '{' token",
   "mensaje_editor": "Línea 4: a la condición del if le falta cerrar el paréntesis antes de la llave.",
-  "explicacion": "Todo paréntesis que se abre tiene que cerrarse. En el if, la condición va entre paréntesis y recién después empieza la instrucción o el bloque.",
+  "explicacion": "Todo paréntesis que se abre tiene que cerrarse. En el if, la condición va entre paréntesis y después empieza la instrucción o el bloque.",
   "como_arreglarlo": "Cuenta los paréntesis de la condición y agrega el que falta antes de la {.",
   "pistas": [
    "Cuenta cuántos paréntesis abres y cuántos cierras en esa línea.",

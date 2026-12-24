@@ -261,7 +261,7 @@
   "entrada": "5\nX\n",
   "que_dice_gcc": "nada",
   "mensaje_editor": "Línea 6: este scanf(\"%c\") lee el Enter que quedó del número anterior, no la letra.",
-  "explicacion": "Cuando escribes 5 y Enter, scanf(\"%d\") toma el 5 y deja el Enter (\\n) esperando. %c no se saltea espacios: lee ese \\n como si fuera la letra.",
+  "explicacion": "Cuando escribes 5 y Enter, scanf(\"%d\") toma el 5 y deja el Enter (\\n) esperando. %c no se salta espacios: lee ese \\n como si fuera la letra.",
   "como_arreglarlo": "Pon un espacio antes de %c: \" %c\". El espacio descarta los Enter y espacios pendientes.",
   "pistas": [
    "Fíjate qué valor tiene L después de leer.",
@@ -937,7 +937,7 @@
   "como_arreglarlo": "Pon un espacio antes del %c: \" %c\".",
   "pistas": [
    "Piensa qué quedó sin leer luego de escribir el número.",
-   "El %c no se saltea el Enter.",
+   "El %c no se salta el Enter.",
    "Escribe \" %c\" con un espacio."
   ],
   "relacion_con_la_materia": "LC, scanf",
@@ -1045,7 +1045,7 @@
   "entrada": "ANA PEREZ\n",
   "que_dice_gcc": "nada",
   "mensaje_editor": "Línea 4: %s lee una sola palabra y se detiene al encontrar un espacio. Para guardar el nombre completo necesitas leer la línea.",
-  "explicacion": "En scanf, %s saltea los espacios iniciales y después lee hasta el próximo espacio en blanco. Por eso el apellido queda sin leer.",
+  "explicacion": "En scanf, %s salta los espacios iniciales y después lee hasta el próximo espacio en blanco. Por eso el apellido queda sin leer.",
   "como_arreglarlo": "Elige una lectura de línea completa y reserva espacio suficiente para el texto.",
   "pistas": [
    "Mira qué parte de la entrada quedó guardada.",
@@ -1241,7 +1241,7 @@
   "entrada": "18\nHola\n",
   "que_dice_gcc": "nada",
   "mensaje_editor": "Línea 6: después de leer EDAD queda el Enter en la entrada. El scanset se encuentra con ese salto de línea y no guarda el texto siguiente.",
-  "explicacion": "Un scanset no saltea espacios en blanco automáticamente. Si la entrada anterior dejó un Enter, el conjunto de caracteres no llega a leer la línea siguiente.",
+  "explicacion": "Un scanset no salta espacios en blanco automáticamente. Si la entrada anterior dejó un Enter, el conjunto de caracteres no llega a leer la línea siguiente.",
   "como_arreglarlo": "Revisa qué caracteres quedan pendientes después de la primera lectura y decide cómo manejar los espacios en blanco.",
   "pistas": [
    "Sigue la entrada carácter por carácter después de leer EDAD.",
@@ -1549,7 +1549,7 @@
   "entrada": "\n",
   "que_dice_gcc": "nada",
   "mensaje_editor": "Línea 4: %s necesita al menos un carácter que no sea espacio en blanco. Con una línea vacía no asigna nada y TEXTO conserva el valor anterior.",
-  "explicacion": "scanf con %s saltea espacios iniciales y busca una palabra. Una línea vacía no representa una palabra, por lo que la conversión falla al terminar la entrada.",
+  "explicacion": "scanf con %s salta espacios iniciales y busca una palabra. Una línea vacía no representa una palabra, por lo que la conversión falla al terminar la entrada.",
   "como_arreglarlo": "Usa una lectura de línea si el dato puede ser una cadena vacía.",
   "pistas": [
    "Piensa qué busca %s antes de guardar un texto.",
@@ -1783,7 +1783,7 @@
   "relacion_con_la_materia": "scanf, entrada y caracteres",
   "deteccion": "ejecucion",
   "como_detectarlo": "Detectar una lectura %c inmediatamente después de un scanset que deja el salto de línea pendiente.",
-  "riesgo_falso_positivo": "Si el programa necesita procesar el Enter como dato, no debe saltearlo.",
+  "riesgo_falso_positivo": "Si el programa necesita procesar el Enter como dato, no debe saltarlo.",
   "nivel": "aviso",
   "verificado_gcc13": true,
   "detectado_editor": false,

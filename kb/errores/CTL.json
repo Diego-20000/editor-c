@@ -1268,8 +1268,8 @@
   "codigo_bien": "#include <stdio.h>\nint main() {\n  int I, S = 0;\n  for (I = 1; I <= 6; I++) {\n    S = S + I;\n  }\n  printf(\"%d\\n\", S);\n}",
   "entrada": "",
   "que_dice_gcc": "nada",
-  "mensaje_editor": "Línea 6: I se modifica dentro del cuerpo además del I++ del for: se saltean valores.",
-  "explicacion": "El for ya incrementa I en cada vuelta. Si el cuerpo también lo cambia, I avanza de a dos y se saltean valores.",
+  "mensaje_editor": "Línea 6: I se modifica dentro del cuerpo además del I++ del for: se saltan valores.",
+  "explicacion": "El for ya incrementa I en cada vuelta. Si el cuerpo también lo cambia, I avanza de a dos y se saltan valores.",
   "como_arreglarlo": "Deja que el for sea el único que modifica al contador.",
   "pistas": [
    "Escribe los valores que toma I vuelta a vuelta.",

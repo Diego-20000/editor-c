@@ -375,7 +375,7 @@
   "entrada": "5\r\nS\r\n",
   "que_dice_gcc": "nada",
   "mensaje_editor": "Línea 4: con \"%d%c\" el %c lee el salto de línea que quedó después del número, no la letra. En Windows el salto es de dos caracteres (\\r\\n).",
-  "explicacion": "Un %c lee el carácter que sigue, sea cual sea, incluso un Enter. Windows termina las líneas con dos caracteres (\\r y \\n) y Linux con uno solo (\\n), por eso los programas se comportan distinto con la entrada. Un espacio antes de %c saltea cualquier espacio o salto de línea.",
+  "explicacion": "Un %c lee el carácter que sigue, sea cual sea, incluso un Enter. Windows termina las líneas con dos caracteres (\\r y \\n) y Linux con uno solo (\\n), por eso los programas se comportan distinto con la entrada. Un espacio antes de %c salta cualquier espacio o salto de línea.",
   "como_arreglarlo": "Escribe un espacio antes del %c: \" %c\".",
   "pistas": [
    "La letra que muestra no es la que escribiste. ¿Qué carácter queda después del número?",

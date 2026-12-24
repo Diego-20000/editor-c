@@ -220,7 +220,7 @@
  },
  {
   "elemento": "promedio",
-  "detalle": "El promedio de unos datos es la suma de todos dividida por cuántos son. Por eso necesitas dos cosas: una suma y una cantidad.\nCon precios 10, 20, 25 y 30 la suma es 85, hay 4 datos y el promedio es 21.25.\nEn C la suma se guarda en una variable (acumulador) y la cantidad en otra (contador), y se divide recién al final.\nLo que confunde: la división entera. Con SUMA y N enteros, SUMA/N corta los decimales y da 21, no 21.25. Convierte uno de los dos: (float)SUMA/N.\nOtra trampa es no tener ningún dato: N vale 0. Con enteros, el programa se cierra con error; con decimales sale inf o nan.\nPor eso conviene preguntar if(N>0) antes de dividir.\nError típico: dividir dentro del lazo en cada vuelta, en vez de esperar a tener la suma completa.",
+  "detalle": "El promedio de unos datos es la suma de todos dividida por cuántos son. Por eso necesitas dos cosas: una suma y una cantidad.\nCon precios 10, 20, 25 y 30 la suma es 85, hay 4 datos y el promedio es 21.25.\nEn C la suma se guarda en una variable (acumulador) y la cantidad en otra (contador), y se divide solo al final.\nLo que confunde: la división entera. Con SUMA y N enteros, SUMA/N corta los decimales y da 21, no 21.25. Convierte uno de los dos: (float)SUMA/N.\nOtra trampa es no tener ningún dato: N vale 0. Con enteros, el programa se cierra con error; con decimales sale inf o nan.\nPor eso conviene preguntar if(N>0) antes de dividir.\nError típico: dividir dentro del lazo en cada vuelta, en vez de esperar a tener la suma completa.",
   "ocasiones": [
    {
     "cuando": "Con enteros y con conversión.",
@@ -312,7 +312,7 @@
  },
  {
   "elemento": "compilar",
-  "detalle": "Compilar es traducir tu programa, que es texto en C, a un programa que la computadora puede ejecutar. Lo hace un programa llamado compilador (en la materia, gcc).\nDurante la traducción el compilador revisa que el programa esté bien escrito y te muestra errores y avisos.\nUn error impide el programa: no se genera hasta que lo corrijas. Un aviso (warning) no lo impide, pero señala algo sospechoso.\nEste editor hace ese trabajo antes de ejecutar: primero revisa y traduce, y recién después corre el programa.\nLo que confunde: compilar no es ejecutar. Compilar sin errores solo dice que el programa está bien escrito, no que haga lo que quieres.\nError típico: creer que si compila está bien, o ignorar los avisos, que muchas veces señalan un error de lógica.",
+  "detalle": "Compilar es traducir tu programa, que es texto en C, a un programa que la computadora puede ejecutar. Lo hace un programa llamado compilador (en la materia, gcc).\nDurante la traducción el compilador revisa que el programa esté bien escrito y te muestra errores y avisos.\nUn error impide el programa: no se genera hasta que lo corrijas. Un aviso (warning) no lo impide, pero señala algo sospechoso.\nEste editor hace ese trabajo antes de ejecutar: primero revisa y traduce, y después corre el programa.\nLo que confunde: compilar no es ejecutar. Compilar sin errores solo dice que el programa está bien escrito, no que haga lo que quieres.\nError típico: creer que si compila está bien, o ignorar los avisos, que muchas veces señalan un error de lógica.",
   "ocasiones": [
    {
     "cuando": "En una consola con gcc.",
@@ -371,7 +371,7 @@
  },
  {
   "elemento": "recursión",
-  "detalle": "La recursión es cuando una función se llama a sí misma para resolver una versión más chica del mismo problema.\nToda función recursiva necesita dos partes: un caso base, donde ya no se llama a sí misma, y un paso recursivo que se acerca al caso base.\nPor ejemplo, la suma de 1 hasta N es N más la suma de 1 hasta N-1; el caso base es N igual a 0, que suma 0.\nCada llamada guarda sus propias variables en la memoria. Por eso un error en la recursión llena la memoria y el programa se cae.\nLo lees al revés de lo que parece: la función espera el resultado de la llamada de adentro y recién después calcula el suyo.\nTodo lo que se hace con recursión se puede hacer con un lazo; en la materia la recursión es una alternativa.\nError típico: no poner caso base, o poner un paso que no se acerca (SUMAR(N+1)). Las llamadas no terminan nunca.",
+  "detalle": "La recursión es cuando una función se llama a sí misma para resolver una versión más chica del mismo problema.\nToda función recursiva necesita dos partes: un caso base, donde ya no se llama a sí misma, y un paso recursivo que se acerca al caso base.\nPor ejemplo, la suma de 1 hasta N es N más la suma de 1 hasta N-1; el caso base es N igual a 0, que suma 0.\nCada llamada guarda sus propias variables en la memoria. Por eso un error en la recursión llena la memoria y el programa se cae.\nLo lees al revés de lo que parece: la función espera el resultado de la llamada de adentro y después calcula el suyo.\nTodo lo que se hace con recursión se puede hacer con un lazo; en la materia la recursión es una alternativa.\nError típico: no poner caso base, o poner un paso que no se acerca (SUMAR(N+1)). Las llamadas no terminan nunca.",
   "ocasiones": [
    {
     "cuando": "Que devuelve un valor.",

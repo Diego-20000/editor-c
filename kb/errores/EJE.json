@@ -40,7 +40,7 @@
   "explicacion": "El operador % hace una división entera y se queda con lo que sobra, así que tiene la misma restricción que /: el divisor no puede ser cero. Si DEN es 0 el programa termina con un error de ejecución.",
   "como_arreglarlo": "Controla que el divisor sea distinto de cero antes de usar % y avisa al usuario en el otro caso.",
   "pistas": [
-   "El error aparece recién al correr, no al compilar. ¿Con qué datos se corta?",
+   "El error aparece solo al correr, no al compilar. ¿Con qué datos se corta?",
    "El operador % divide para sacar el resto. ¿Qué pasa con cualquier división cuando el divisor es 0?",
    "Pon un if que pregunte si DEN es distinto de 0 antes de la línea del %."
   ],
@@ -384,7 +384,7 @@
   "relacion_con_la_materia": "scanf",
   "deteccion": "ejecucion",
   "como_detectarlo": "En ejecución: avisar cuando un scanf lee menos datos de los pedidos y el programa sigue usando las variables.",
-  "riesgo_falso_positivo": "Si el programa ya revisa el valor de retorno de scanf no hay que avisar; si solo se usa para saltear el resto no es un problema.",
+  "riesgo_falso_positivo": "Si el programa ya revisa el valor de retorno de scanf no hay que avisar; si solo se usa para saltar el resto no es un problema.",
   "nivel": "aviso",
   "verificado_gcc13": true,
   "detectado_editor": false,
@@ -712,7 +712,7 @@
   "entrada": "",
   "que_dice_gcc": "nada",
   "mensaje_editor": "La suma omite elementos porque I aumenta dentro del bloque y en el encabezado del for.",
-  "explicacion": "El contador avanza dos posiciones por vuelta y saltea índices.",
+  "explicacion": "El contador avanza dos posiciones por vuelta y salta índices.",
   "como_arreglarlo": "Actualiza el contador en un solo lugar.",
   "pistas": [
    "Anota índices.",
@@ -733,14 +733,14 @@
  {
   "id": "EJE-027",
   "categoria": "errores de ejecución",
-  "nombre_corto": "while saltea el valor de salida",
+  "nombre_corto": "while salta el valor de salida",
   "frecuencia": "media",
   "codigo_mal": "#include <stdio.h>\nint main() {\n int I=0; while(I!=5){I+=2;} printf(\"%d\\n\",I);\n}",
   "codigo_bien": "#include <stdio.h>\nint main() {\n int I=0; while(I<5){I++;} printf(\"%d\\n\",I);\n}",
   "entrada": "",
   "que_dice_gcc": "nada",
   "mensaje_editor": "No termina: I toma 0, 2, 4, 6 y nunca vale 5.",
-  "explicacion": "La condición != exige alcanzar exactamente un valor que el incremento saltea.",
+  "explicacion": "La condición != exige alcanzar exactamente un valor que el incremento salta.",
   "como_arreglarlo": "Ajusta la condición o el incremento.",
   "pistas": [
    "Escribe los valores.",

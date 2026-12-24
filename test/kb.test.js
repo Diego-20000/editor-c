@@ -39,6 +39,16 @@ for (const [q, id, pos] of CONSULTAS) {
     ok(i >= 0 && i < pos, 'esperaba ' + id + ' entre los primeros ' + pos + ' y salió: ' + r.slice(0, 4).map((x) => x.id).join(', '));
   });
 }
+// con la base de verdad: preguntas como las escribe quien empieza
+{
+  const J = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, 'kb', ...p), 'utf8'));
+  KB.cargar({ errores: fs.readdirSync(path.join(ROOT, 'kb', 'errores')).filter((f) => /\.json$/.test(f)).flatMap((f) => J('errores', f)), ayuda: J('ayuda.json'), lecciones: J('lecciones.json') });
+  for (const [q, id, pos] of [['cómo leo un número', 'L-018', 1], ['el mayor de varios números', 'L-039', 1], ['cómo muestro dos decimales', '%.2f', 3], ['cómo declaro una variable', 'variable', 1],
+    ['no me toma el scanf', 'L-017', 1], ['se cierra solo', 'L-043', 1], ['edad entre 18 y 26', 'L-032', 1], ['negar una condición', '!', 1], ['validar un dato', 'L-020', 1], ['cómo hago un promedio', 'promedio', 1], ['repetir hasta que ingrese 0', 'L-021', 1]]) {
+    t('base real, buscar «' + q + '» → ' + id, () => { const r = KB.buscar(q, { max: 10 }), i = r.findIndex((x) => x.id === id); ok(i >= 0 && i < pos, 'salió: ' + r.slice(0, 4).map((x) => x.id).join(', ')); });
+  }
+  KB.cargar(datos);
+}
 t('buscar: forma de cada resultado', () => {
   const r = KB.buscar('scanf', { max: 3 })[0];
   eq(Object.keys(r).sort(), ['entrada', 'id', 'puntaje', 'resumen', 'tipo', 'titulo']);

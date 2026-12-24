@@ -601,7 +601,7 @@
   "como_arreglarlo": "Cambia la condición del caso base por una que cubra todos los valores que puede tomar N (por ejemplo <=).",
   "pistas": [
    "Escribe los valores sucesivos que toma N.",
-   "Comparar con == puede saltear el valor buscado.",
+   "Comparar con == puede saltar el valor buscado.",
    "Usa <= en lugar de == en la condición de corte."
   ],
   "relacion_con_la_materia": "recursión",

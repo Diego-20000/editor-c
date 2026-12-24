@@ -53,7 +53,7 @@
  },
  {
   "elemento": "char",
-  "detalle": "Guarda un solo carácter: una letra, un dígito o un símbolo.\nPor dentro es un número de 1 byte: a cada carácter le toca un código (a la A le toca el 65). Con %c se muestra la letra y con %d el código.\nEl carácter se escribe entre comillas simples: 'A'. Las comillas dobles, \"A\", forman un texto, que es otra cosa.\nComo es un número, se puede sumar: 'A'+1 vale 66, que es el código de la B.\nCon scanf(\"%c\",&L) puede pasar que lea el Enter que quedó de una lectura anterior; escribir un espacio antes, \" %c\", lo saltea.\nError típico: char L=\"A\"; gcc avisa que se está guardando un texto en un char.",
+  "detalle": "Guarda un solo carácter: una letra, un dígito o un símbolo.\nPor dentro es un número de 1 byte: a cada carácter le toca un código (a la A le toca el 65). Con %c se muestra la letra y con %d el código.\nEl carácter se escribe entre comillas simples: 'A'. Las comillas dobles, \"A\", forman un texto, que es otra cosa.\nComo es un número, se puede sumar: 'A'+1 vale 66, que es el código de la B.\nCon scanf(\"%c\",&L) puede pasar que lea el Enter que quedó de una lectura anterior; escribir un espacio antes, \" %c\", lo salta.\nError típico: char L=\"A\"; gcc avisa que se está guardando un texto en un char.",
   "ocasiones": [
    {
     "cuando": "Para guardar una letra.",
@@ -364,11 +364,11 @@
  },
  {
   "elemento": "continue",
-  "detalle": "Salta lo que falta del ciclo actual y pasa directo al siguiente ciclo del lazo.\nSe usa para saltear un caso puntual sin salir del lazo: se ignora un valor y se sigue con los demás.\nDetalle que confunde: en un for, después de continue se ejecuta igual el avance (el I++), y luego se mira la condición.\nEn un while no hay avance automático: continue vuelve directo a la condición. Si el cambio de la variable estaba después del continue, nunca se hace.\nSolo se puede usar dentro de un lazo. Dentro de un switch suelto, gcc da error: \"continue statement not within a loop\".\nError típico: usarlo en un while sin cambiar antes la variable, y que el lazo quede trabado.",
+  "detalle": "Salta lo que falta del ciclo actual y pasa directo al siguiente ciclo del lazo.\nSe usa para saltar un caso puntual sin salir del lazo: se ignora un valor y se sigue con los demás.\nDetalle que confunde: en un for, después de continue se ejecuta igual el avance (el I++), y luego se mira la condición.\nEn un while no hay avance automático: continue vuelve directo a la condición. Si el cambio de la variable estaba después del continue, nunca se hace.\nSolo se puede usar dentro de un lazo. Dentro de un switch suelto, gcc da error: \"continue statement not within a loop\".\nError típico: usarlo en un while sin cambiar antes la variable, y que el lazo quede trabado.",
   "ocasiones": [
    {
     "cuando": "Dentro de un for.",
-    "que_es": "Se saltea el 2, pero el lazo sigue con el 3 y el 4.",
+    "que_es": "Se salta el 2, pero el lazo sigue con el 3 y el 4.",
     "ejemplo": "for(I=0;I<5;I++){\n if(I==2) continue;\n printf(\"%d\\n\",I);\n}"
    }
   ],

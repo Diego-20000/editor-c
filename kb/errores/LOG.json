@@ -132,7 +132,7 @@
   ],
   "relacion_con_la_materia": "SS",
   "deteccion": "heuristica",
-  "como_detectarlo": "Una variable se muestra con printf y recién después se le asigna un valor calculado, sin que otra instrucción la vuelva a mostrar.",
+  "como_detectarlo": "Una variable se muestra con printf y después se le asigna un valor calculado, sin que otra instrucción la vuelva a mostrar.",
   "riesgo_falso_positivo": "Una variable que se muestra dos veces (antes y después de la cuenta, a propósito) no debe avisar.",
   "nivel": "aviso",
   "verificado_gcc13": true,
@@ -811,7 +811,7 @@
   "pistas": [
    "Con datos todos positivos el menor sale 0. ¿Es uno de los datos?",
    "El valor inicial tiene que ser un dato real.",
-   "Lee el primer valor, guárdalo en MENOR y recién después empieza el lazo."
+   "Lee el primer valor, guárdalo en MENOR y después empieza el lazo."
   ],
   "relacion_con_la_materia": "LR, mínimo",
   "deteccion": "estatica",
@@ -1232,7 +1232,7 @@
   "codigo_bien": "#include <stdio.h>\nint main() {\n  int V, CN, CC, T;\n  CN = 0; CC = 0; T = 0;\n  while (CN < 5 && CC < 3) {\n    scanf(\"%d\", &V);\n    T++;\n    if (V < 0) { CN++; }\n    else if (V == 0) { CC++; }\n  }\n  printf(\"Lecturas: %d\\n\", T);\n}",
   "entrada": "0 0 0 -1 -1 -1 -1 -1",
   "que_dice_gcc": "nada",
-  "mensaje_editor": "Línea 5: con || el lazo sigue mientras falte alguno de los dos cortes, y recién termina cuando se cumplen los dos. Para cortar con el primero que llegue, ambas condiciones de seguir se unen con &&.",
+  "mensaje_editor": "Línea 5: con || el lazo sigue mientras falte alguno de los dos cortes, y termina solo cuando se cumplen los dos. Para cortar con el primero que llegue, ambas condiciones de seguir se unen con &&.",
   "explicacion": "Si el programa termina con 5 negativos O 3 ceros, entonces sigue mientras no haya 5 negativos Y no haya 3 ceros. Al negar una condición con 'o', cambia a 'y' y cada comparación se invierte.",
   "como_arreglarlo": "Piensa la condición de seguir como el contrario de la condición de cortar (ley de De Morgan).",
   "pistas": [

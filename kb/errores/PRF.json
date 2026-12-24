@@ -485,7 +485,7 @@
   "entrada": "",
   "que_dice_gcc": "archivo.c:4: warning: passing argument 1 of 'printf' makes pointer from integer without a cast [-Wint-conversion]",
   "mensaje_editor": "Línea 4: el primer argumento de printf tiene que ser un texto entre comillas: A es un número.",
-  "explicacion": "printf necesita primero el texto de formato y recién después los valores. Si le pasas un número como formato, intenta leerlo como una dirección y el programa se cierra.",
+  "explicacion": "printf necesita primero el texto de formato y después los valores. Si le pasas un número como formato, intenta leerlo como una dirección y el programa se cierra.",
   "como_arreglarlo": "Escribe printf(\"%d\\n\", A); : texto primero, variable después de la coma.",
   "pistas": [
    "Mira qué hay entre el paréntesis y la primera coma.",

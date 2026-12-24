@@ -1948,7 +1948,9 @@
    "not",
    "invertir",
    "no",
-   "invertir condición"
+   "invertir condición",
+   "negar una condicion",
+   "negar"
   ],
   "detalle": "`!` niega el valor que aparece a continuación. En C, 0 es falso y cualquier otro valor es verdadero; por eso `!0` da 1 y `!5` da 0. Ejemplo: `if(!LISTO) printf(\"Falta\\n\");` muestra el mensaje cuando LISTO vale 0. Error típico: usar `!` en lugar de `!=`, que es el operador para comparar si dos valores son distintos.",
   "ocasiones": [
@@ -4301,7 +4303,10 @@
    "2 decimales",
    "especificador de formato",
    "formato printf",
-   "formato scanf"
+   "formato scanf",
+   "dos decimales",
+   "mostrar dos decimales",
+   "con dos decimales"
   ],
   "detalle": "Conversión fija de punto flotante con exactamente dos cifras después del punto decimal en printf.\nEn printf, el formato controla cómo se convierte un argumento en texto.\nEn scanf, controla cómo se interpreta la entrada y el tipo de destino que recibe el dato.\nEl ancho de campo y la precisión tienen significados diferentes según la función.\nComprueba siempre que el tipo de la variable coincida con el formato.\nNo agregues espacios dentro del formato.",
   "ocasiones": [
@@ -4821,7 +4826,7 @@
   "errores_ids": [],
   "buscar": [
    "%*d en scanf",
-   "saltear dato",
+   "saltar dato",
    "ignorar dato",
    "descartar"
   ]
@@ -9222,7 +9227,10 @@
    "inicializar",
    "sale basura",
    "numero raro",
-   "sin valor"
+   "sin valor",
+   "declarar una variable",
+   "declarar variables",
+   "crear una variable"
   ],
   "detalle": "Una variable es un espacio identificado por un nombre donde el programa guarda un dato. Se declara con un tipo y puede recibir un valor en una instrucción posterior. Ejemplo: con int DIAS; y luego DIAS=3;, printf(\"%d\\n\",DIAS); muestra 3. El signo = asigna un valor; no compara dos cantidades. Error típico: usar una variable local antes de darle un valor.",
   "ocasiones": [

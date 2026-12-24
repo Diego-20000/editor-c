@@ -289,7 +289,7 @@
   "entrada": "",
   "que_dice_gcc": "archivo.c:3: error: 'A' undeclared (first use in this function)",
   "mensaje_editor": "Línea 3: A se usa antes de declararla. La declaración tiene que estar antes de la primera línea que usa la variable.",
-  "explicacion": "C lee el programa de arriba hacia abajo. Una variable existe recién a partir de su declaración, no antes.",
+  "explicacion": "C lee el programa de arriba hacia abajo. Una variable existe solo a partir de su declaración, no antes.",
   "como_arreglarlo": "Mueve la declaración hacia arriba, antes de la primera línea que usa la variable.",
   "pistas": [
    "Fíjate en qué orden aparecen la declaración y el primer uso.",
@@ -877,7 +877,7 @@
   "entrada": "",
   "que_dice_gcc": "archivo.c:3: error: 'A' undeclared (first use in this function)",
   "mensaje_editor": "Línea 3: A se usa antes de estar declarada. Decláralo antes de B en la lista.",
-  "explicacion": "En una declaración con comas, cada variable existe recién desde que se la nombra. B usa a A antes de que A haya sido declarada.",
+  "explicacion": "En una declaración con comas, cada variable existe solo desde que se la nombra. B usa a A antes de que A haya sido declarada.",
   "como_arreglarlo": "Pon primero la variable de la que depende la otra.",
   "pistas": [
    "Fíjate el orden en que se calculan los valores en la línea.",

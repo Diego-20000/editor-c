@@ -848,7 +848,7 @@
     newProgram(nombre, String(codigo).replace(/\r\n?/g, '\n'), entrada || '');
     if (dA.open) dA.close();
     if (tabMode()) setTab('ed', true);
-    toast(tostada || 'Se abrió como programa nuevo; el anterior sigue en «Programas».');
+    toast(tostada || 'Se abrió como programa nuevo; el anterior sigue en «Mis programas» (toca el nombre del programa).');
   }
   function bloqueCodigo(titulo, codigo, acciones) {
     const w = el('div');
@@ -2152,7 +2152,7 @@ self.postMessage({ type: 'ready' });`;
       if (p.k === 7) { const q = cond(exacto || txt); return fila(...q.fichas) + pie('Busca el case que tiene ese valor y sigue desde ahí. Si no hay ninguno, va al default.') + q.basura; }
       if (p.k === 8) return fila(ficha('break')) + pie('Corta el lazo: no se hacen más vueltas y sigue lo de abajo.');
       if (p.k === 9) return fila(ficha('break')) + pie('Sale del switch: sigue lo que está después de su llave.');
-      if (p.k === 10) return fila(ficha('continue')) + pie('Saltea lo que falta de esta vuelta y pasa a la siguiente.');
+      if (p.k === 10) return fila(ficha('continue')) + pie('Salta lo que falta de esta vuelta y pasa a la siguiente.');
       if (p.k === 6) {   // volvió de una función: cuánto devolvió y cómo sigue la instrucción que la había llamado
         const [nom, , val] = p.ex, vacia = p.ex[1] === 'void', cu = (exacto || txt.replace(/;.*$/, '')).trim();
         let h = vacia ? fila(ficha(nom + '(…)')) + pie('Terminó la función ' + nom + '. Sigue lo que está después de esa llamada.') : fila(ficha(nom + '(…)'), ficha(val, 'res'));
@@ -2372,7 +2372,7 @@ self.postMessage({ type: 'ready' });`;
   function abrirEjemplo(i) {
     const ex = EXAMPLES[i]; if (!ex) return;
     if (isPristine(ta.value)) { cur.name = nextName(ex.t); cur.code = ex.c; cur.input = ex.e || ''; cur.tests = []; cur.t = Date.now(); pruRes = null; showProgram(cur, 'c'); }
-    else { newProgram(ex.t, ex.c, ex.e || ''); toast('Ejemplo abierto como programa nuevo; el anterior sigue en "Programas".'); }
+    else { newProgram(ex.t, ex.c, ex.e || ''); toast('Ejemplo abierto como programa nuevo; el anterior sigue en «Mis programas» (toca el nombre del programa).'); }
     dEj.close();
   }
   $('exBtn').addEventListener('click', () => { $('more').open = matchMedia('(min-width: 1100px)').matches; pintarEjemplos(); dEj.showModal(); });
@@ -2447,7 +2447,7 @@ self.postMessage({ type: 'ready' });`;
   const dProgs = $('dProgs');
   function ago(t) {
     const m = Math.round((Date.now() - t) / 60000);
-    if (m < 1) return 'recién'; if (m < 60) return 'hace ' + m + ' min';
+    if (m < 1) return 'hace un momento'; if (m < 60) return 'hace ' + m + ' min';
     const h = Math.round(m / 60); if (h < 24) return 'hace ' + h + ' h';
     const d = Math.round(h / 24); return d === 1 ? 'ayer' : 'hace ' + d + ' días';
   }
