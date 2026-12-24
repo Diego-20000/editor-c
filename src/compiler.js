@@ -1059,7 +1059,8 @@
           if (s.a.k === 'empty') this.warn("el if termina en ';' y su cuerpo queda vacío: lo que sigue se ejecuta siempre. ¿Sobra ese ';'?", s.line, 'CTL-001');
           if (s.b && s.b.k === 'empty') this.warn("el else termina en ';' y su cuerpo queda vacío", s.line);
           let r = 'if (' + this.trazaCond(c, s.line, true) + ') ' + this.wrap(a);
-          for (const inf of logA) { inf.assigned = false; if (hechasA.indexOf(inf) >= 0) inf.quiet = true; }
+          const primera = this.esPrimeraVuelta(s.c);
+          for (const inf of logA) { inf.assigned = primera && inf.assigned; if (hechasA.indexOf(inf) >= 0) inf.quiet = true; }
           if (s.b) { this.push(); r += ' else ' + this.wrap(this.stmt(s.b)); this.pop(); }
           const logB = this.assignLog.slice(sb);
           const hechasB = logB.filter((i) => i.assigned);
@@ -1071,6 +1072,7 @@
             else if (tA) inf.assigned = enB;
             else if (tB) inf.assigned = enA;
             else inf.assigned = !!s.b && enA && enB;
+            if (primera && enA) inf.assigned = true;
             if (!inf.assigned) inf.condAsig = true;
           }
           return r;
@@ -1712,6 +1714,16 @@
       }
       if (!lv.bad) this.markAssigned(lv);
       return { c: '(' + (lv.pre ? lv.pre + ',' : '') + lv.c + '=' + valueCode + ')', t: lv.t };
+    }
+    // «if (I == 1)» o «if (I == 1 || …)» dentro de un for que arranca en 1: esa rama se hace siempre en la primera vuelta,
+    // así que lo que se carga ahí (el primer mayor, el primer menor, un contador en 1) ya tiene valor para el resto
+    esPrimeraVuelta(c) {
+      const lazo = this.loopStack[this.loopStack.length - 1]; if (!lazo || lazo.k !== 'for' || !lazo.init) return false;
+      let v = null, ini = null; const d = lazo.init.k === 'decl' ? lazo.init.vars[0] : null, e = lazo.init.e;
+      if (d) { if (d.init && d.init.k === 'num') { v = d.name; ini = d.init.v; } } else if (e && e.k === 'assign' && e.op === '=' && e.l.k === 'id' && e.r.k === 'num') { v = e.l.name; ini = e.r.v; }
+      if (v === null) return false;
+      const igual = (x) => x.k === 'bin' && (x.op === '||' ? igual(x.l) || igual(x.r) : x.op === '==' && ((x.l.k === 'id' && x.l.name === v && x.r.k === 'num' && Number(x.r.v) === Number(ini)) || (x.r.k === 'id' && x.r.name === v && x.l.k === 'num' && Number(x.l.v) === Number(ini))));
+      return igual(c);
     }
     incdec(n, asStmt) {
       if (n.e.k !== 'id' && n.e.k !== 'idx') { this.err("'" + n.op + "' solo se puede aplicar a una variable, no a una cuenta", n.line, 'OPE-035'); return { c: '0', t: 'int' }; }
@@ -2626,8 +2638,10 @@
         // LOG-042: lectura adelantada que salta el primer dato
         if (s.k === 'while') {
           const cuerpo = stmtsOf(s.body);
+          // un while que solo vuelve a pedir el dato mientras esté mal (con o sin un mensaje) es una validación: no pierde nada
+          const valida = (V) => cuerpo.slice(1).every((x) => (this.esExprCall(x, 'printf') || this.esExprCall(x, 'puts')) && !mentions(x, V));
           for (const V of cuerpo.length && this.esExprCall(cuerpo[0], 'scanf') ? this.scanVars(cuerpo[0].e) : []) {
-            if (!mentions(s.c, V) || !this.esEscalar(V)) continue;
+            if (!mentions(s.c, V) || !this.esEscalar(V) || valida(V)) continue;
             let prev = null; for (let m = i - 1; m >= 0; m--) if (mentions(L[m], V)) { prev = L[m]; break; }
             if (prev && this.scanfDe(prev, V)) { this.w('LOG-042', 'lees el siguiente dato con scanf antes de procesar el actual, así que el primero que leíste antes del while (línea ' + prev.line + ') se pierde. Primero se procesa el dato leído y después se lee el siguiente.', cuerpo[0].line); break; }
           }
