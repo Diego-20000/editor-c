@@ -436,6 +436,7 @@
           else if (t.t === 'num' && pv.v === ',' && this.t[this.p - 2] && this.t[this.p - 2].t === 'num' && this.t[this.p - 2].en === pv.s) { kb = 'DEC-015'; msg = 'los decimales se escriben con punto (12.5), no con coma: la coma separa variables'; }
           else if (t.t === 'num' && nx.t === 'id' && t.en === nx.s) { kb = 'DEC-017'; msg = 'un nombre de variable no puede empezar con un número: tiene que empezar con una letra o con _'; }
         }
+        if (!msg && t.t === 'op' && t.v === '[' && this.p > 0 && TYPE_KW.has(this.t[this.p - 1].v)) msg = 'en C los corchetes van después del nombre: ' + this.t[this.p - 1].v + ' V[3], no ' + this.t[this.p - 1].v + '[] V';
         throw new CErr(msg || 'se esperaba un nombre pero se encontró ' + (t.t === 'eof' ? 'el final del archivo' : "'" + t.v + "'"), t.line, kb);
       }
       if (TYPE_KW.has(t.v) || RESERVED.has(t.v)) throw new CErr("'" + t.v + "' es una palabra reservada, no puede usarse como nombre", t.line, TYPE_KW.has(t.v) && pv.v === ',' ? 'DEC-038' : cx === 'decl' ? 'DEC-018' : undefined);
@@ -739,6 +740,7 @@
         if (t.t !== 'op') break;
         if (t.v === '[') { this.next(); const i = this.expr(); this.expect(']', { k: 'dim' }); e = { k: 'idx', base: e, i, line: t.line }; }
         else if (t.v === '(') {
+          if (e.k === 'call' && !this.t[this.p - 1].mac) throw new CErr('aquí sobra un paréntesis: una posición de una matriz se escribe con corchetes, M[i][j]', t.line);
           if (e.k !== 'id') throw new CErr('solo se pueden llamar funciones por su nombre' + (this.t[this.p - 1].mac ? ": ¿el #define tiene un espacio entre el nombre y el paréntesis?" : ''), t.line, this.t[this.p - 1].mac ? 'PRE-026' : undefined);
           this.next(); const args = []; this.inCall = (this.inCall || 0) + 1;
           if (!this.isOp(')')) { for (;;) { args.push(this.assign()); if (!this.accept(',')) break; } }
@@ -1381,6 +1383,11 @@
           }
           if (v.init && v.init.k === 'list' && v.dims.some((x, i) => x !== null && sizes[i] === null && !this.isConstExpr(x))) { this.err('un arreglo cuyo tamaño no es un número fijo no se puede inicializar con llaves (una constante const no alcanza en C): usa un número o un #define', v.line, 'ARR-009'); ok = false; }
           if (ok && v.init && v.init.k === 'list' && v.dims.length === 1 && sizes[0] !== null && Number.isFinite(sizes[0]) && v.init.items.length > sizes[0]) this.warn('el arreglo tiene ' + sizes[0] + ' lugares pero le diste ' + v.init.items.length + ' valores: los que sobran no entran', v.line, 'ARR-011');
+          if (ok && v.init && v.init.k === 'list' && v.dims.length === 2 && v.init.items.length && v.init.items.every((x) => x.k === 'list')) {
+            const it = v.init.items, col = sizes[sizes.length - 1];
+            if (v.dims[0] !== null && Number.isFinite(sizes[0]) && sizes[0] !== null && it.length > sizes[0]) this.warn('la matriz tiene ' + sizes[0] + (sizes[0] === 1 ? ' fila' : ' filas') + ' pero le diste ' + it.length + ': las que sobran no entran', v.line, 'ARR-011');
+            else if (Number.isFinite(col) && col !== null && it.some((x) => x.items.length > col)) this.warn('cada fila de la matriz tiene ' + col + (col === 1 ? ' lugar' : ' lugares') + ' y le diste más valores: los que sobran no entran', v.line, 'ARR-011');
+          }
           if (ok && v.init && v.init.k === 'str' && v.dims.length === 1 && sizes[0] !== null && Number.isFinite(sizes[0]) && new TextEncoder().encode(v.init.v).length > sizes[0]) this.warn('el texto tiene más letras (' + new TextEncoder().encode(v.init.v).length + ') que lugares el arreglo (' + sizes[0] + '): no entra', v.line, 'ARR-030');
           this.declare(v.name, { type: d.type, js, array: true, ndims: v.dims.length, assigned: true, isConst: !!d.const }, v.line);
           if ((d.type === 'char' || d.type === 'uchar') && v.dims.length === 1 && v.init && v.init.k === 'list' && v.init.items.some((x) => x.k === 'str')) this.warn("para guardar varios textos hacen falta dos dimensiones: char " + v.name + "[cantidad][largo]. Con una sola, cada elemento guarda una letra", v.line, 'ARR-055');
@@ -1555,7 +1562,7 @@
         this.undeclErr(n.name, n.line, this.printfArgNode === n && this.printfArgConv === 'c' ? 'letra' : 'read');
         return { c: '0', t: 'int' };
       }
-      if (info.array) { this.err("'" + n.name + "' es un arreglo: usa " + n.name + '[i] para acceder a una posición', n.line, this.printfArgNode === n ? 'ARR-015' : this.cmpArr ? (this.cmpArr === 'str' ? 'ARR-036' : 'ARR-021') : 'ARR-014'); return { c: '0', t: 'int' }; }
+      if (info.array) { this.err("'" + n.name + "' es un arreglo: usa " + n.name + (info.ndims > 1 ? '[i][j]' : '[i]') + ' para acceder a una posición', n.line, this.printfArgNode === n ? 'ARR-015' : this.cmpArr ? (this.cmpArr === 'str' ? 'ARR-036' : 'ARR-021') : 'ARR-014'); return { c: '0', t: 'int' }; }
       if (!info.assigned && !info.warned && !this.inSC && !info.quiet) { info.warned = true; this.warnUninit(n.name, info, n, 'leer', n.line); }
       return { c: info.js, t: info.type };
     }
@@ -1608,7 +1615,7 @@
       if (n.k === 'id') {
         const info = this.lookup(n.name);
         if (!info) { this.undeclErr(n.name, n.line, this.inDeclInit ? 'decl' : this.inForInit ? 'for' : 'write'); return { c: 'v_' + n.name, t: 'int', bad: true }; }
-        if (info.array) { this.err("'" + n.name + "' es un arreglo: usa " + n.name + '[i] para acceder a una posición', n.line, this.enScanf ? 'ARR-016' : 'ARR-014'); return { c: info.js, t: info.type, bad: true }; }
+        if (info.array) { this.err("'" + n.name + "' es un arreglo: usa " + n.name + (info.ndims > 1 ? '[i][j]' : '[i]') + ' para acceder a una posición', n.line, this.enScanf ? 'ARR-016' : 'ARR-014'); return { c: info.js, t: info.type, bad: true }; }
         return { c: info.js, t: info.type, info };
       }
       if (n.k === 'idx') {
@@ -1924,6 +1931,7 @@
         let kb, msg;
         if (own(FUNC_KB, name)) { kb = FUNC_KB[name][0]; msg = FUNC_KB[name][1]; }
         else if (v && v.scalar) { kb = 'OPE-041'; msg = "'" + name + "' es una variable, no una función: si querías multiplicar, la multiplicación siempre lleva el operador *"; }
+        else if (v && v.array) msg = "'" + name + "' es un arreglo: la posición va entre corchetes, " + name + (v.ndims > 1 ? '[i][j]' : '[i]') + ', no entre paréntesis';
         else if (sg && sg.toLowerCase() === name.toLowerCase() && this.funcs.has(sg)) { kb = 'FUN-045'; msg = "la función '" + name + "' no está declarada: C distingue mayúsculas de minúsculas, la función se llama '" + sg + "'"; }
         const kFn = 'fn|' + name; if (!this.undeclared.has(kFn)) { this.undeclared.add(kFn);
         this.err(msg || "la función '" + name + "' no está declarada" + (sg ? ". ¿Quisiste decir '" + sg + "'? (en C todo va en minúscula y se escribe igual)" : ''), n.line, kb); }
@@ -2934,7 +2942,8 @@
     [/falta #include|biblioteca <|conio\.h|#include|#define|directiva|#error|macro/, 'preprocesador'], [/char arrays|textos/, 'texto-no-soportado'], [/todavía no está soportado|todavía no están soportados/, 'no-soportado'], [/sin ejecutar 'return'/, 'sin-return'], [/prototipo/, 'prototipo'], [/antes de estar definida/, 'sin-prototipo'],
     [/termina en ';'/, 'cuerpo-vacio'], [/esta instrucción (compara|no hace nada)/, 'sin-efecto'], [/'break'|'continue'/, 'break-fuera'], [/switch|'case'|'default'/, 'switch'],
     [/siempre es verdadero/, 'condicion-constante'], [/arreglo|índice/, 'arreglo'], [/función|argumento/, 'funcion'],
-    [/se esperaba|falta una expresión|carácter no válido|carácter invisible|no es un tipo|no existe en C|no se escribe|no se entiende|símbolo|número .* no es válido|literal/, 'sintaxis']
+    [/se esperaba|falta una expresión|carácter no válido|carácter invisible|no es un tipo|no existe en C|no se escribe|no se entiende|símbolo|número .* no es válido|literal/, 'sintaxis'],
+    [/matriz|corchete/, 'arreglo']
   ];
   function conCodigo(arr, pref) { return arr.map((d) => { let code = pref + 'otro'; if (d.kb && own(KB_CODIGO, d.kb)) code = pref + KB_CODIGO[d.kb]; else for (const [re, c] of CODIGOS) if (re.test(d.msg)) { code = pref + c; break; } return Object.assign({ code }, d); }); }
   // los errores de «punteros no soportados» son todos iguales: el resto del programa dice cuál de los casos de la base es
