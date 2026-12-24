@@ -610,6 +610,12 @@
       }
       if (this.isTypeStart()) { const type = this.typeSpec(); const st = this.sawStatic, cn = this.sawConst; const d = this.declRest(type, line); d.static = st; d.const = cn; return d; }
       if (t.t === 'id' && (t.v === 'elseif' || t.v === 'elif') && this.isOp('(', 1)) throw new CErr("'" + t.v + "' no existe en C: se escribe 'else if (condición)'", line, 'CTL-042');
+      if (t.t === 'id' && this.isOp(':', 1)) {
+        const pg = /^case([\d]+)$/i.exec(t.v);
+        if (pg) throw new CErr("falta un espacio entre 'case' y el valor: case " + pg[1] + ':', line);
+        if (/^(def[aeu]*u?l?t?|defualt|defalut|defoult|dafault|DEFAULT|Default)$/.test(t.v) && t.v.length > 4) throw new CErr("'" + t.v + "' está mal escrito: se escribe default:", line);
+        if (t.v === 'otherwise') throw new CErr("'otherwise' no existe en C: el caso que queda se escribe default:", line);
+      }
       if (t.t === 'id' && !RESERVED.has(t.v) && !TYPE_KW.has(t.v) && this.isOp(':', 1) && this.peek(2).t !== 'eof') throw new CErr("goto y las etiquetas ('" + t.v + ":') todavía no están soportados en este editor. Usa un while o un for para repetir", line, 'NOS-017');
       if (t.t === 'id' && !RESERVED.has(t.v) && !TYPE_KW.has(t.v) && this.peek(1).t === 'id' && !RESERVED.has(this.peek(1).v) && !TYPE_KW.has(this.peek(1).v)) {
         const tipos = ['int', 'float', 'double', 'char', 'void', 'long', 'short', 'unsigned'];
@@ -1035,7 +1041,7 @@
       return (info.async ? 'async ' : '') + 'function f_' + f.name + '(' + ps.join(',') + '){let $t;' + temps + this.fnHoist.join('') + '\n' + body + tail + '\n}';
     }
     stmtList(arr) {
-      arr.forEach((s, i) => { const nx = arr[i + 1]; if (s.k === 'return' && nx && nx.k === 'expr' && nx.e && nx.e.k === 'call') this.warn("esta instrucción viene después de un 'return': nunca se ejecuta", nx.line || this.curLine, 'PRF-042'); });
+      arr.forEach((s, i) => { const nx = arr[i + 1]; if ((s.k === 'return' || s.k === 'break' || s.k === 'continue') && nx && nx.k === 'expr' && nx.e && ['call', 'assign', 'incdec'].includes(nx.e.k)) this.warn("esta instrucción viene después de un '" + s.k + "': nunca se ejecuta", nx.line || this.curLine, s.k === 'return' && nx.e.k === 'call' ? 'PRF-042' : undefined); });
       return arr.map((s) => this.stmt(s)).join('\n');
     }
     // Paso a paso (opts.trace): antes de cada instrucción se avisa la línea y el valor de las variables visibles
@@ -1198,6 +1204,7 @@
             if (it.k === 'case') {
               cierraGrupo();
               if (!this.isConstExpr(it.e)) { this.err("después de 'case' tiene que ir un número o un carácter fijo (por ejemplo case 3: o case 'a':), no una variable ni una cuenta", it.line, it.e.k === 'str' ? 'CTL-012' : 'CTL-011'); continue; }
+              if (it.e.k === 'bin' && (it.e.op === '||' || it.e.op === '&&') && !it.e.mac) this.warn('en un case ' + txt(it.e) + ' no agrupa valores: la cuenta da ' + (it.e.op === '||' ? '1 o 0' : '0 o 1') + ' y solo entra con ese número. Escribe un case debajo del otro (case 1: case 2:)', it.line);
               const ce = this.expr(it.e);
               if (!INTLIKE.has(ce.t)) { this.err("'case' necesita un valor entero: un decimal o un texto no sirve", it.line); continue; }
               const cv = BIG.has(ce.t) ? 'Number(' + this.val(ce) + ')' : this.val(ce);
@@ -1359,6 +1366,7 @@
       const parts = [];
       const hoist = d.static && !global && !inFor;
       for (const v of d.vars) {
+        if (!global && !this.inForInit) for (let i = this.scopes.length - 2; i > 0; i--) if (this.scopes[i].has(v.name)) { this.warn("ya hay otra '" + v.name + "' declarada afuera de estas llaves: aquí adentro se usa la nueva y la de afuera no cambia. Si querías la misma, saca el tipo (" + v.name + ' = ...)', v.line); break; }
         if (v.init) each(v.init, (x) => { if (x.k === 'call' && x.name === v.name) x.tapada = true; });   // int suma = suma(1, 2): en C la variable ya existe ahí y tapa a la función
         const js = hoist ? 'v_' + v.name + '$s' + (++this.sid) : ((!global && this.lookup(v.name)) ? 'v_' + v.name + '$o' + (++this.sid) : 'v_' + v.name);
         if (v.ptr && !v.dims.length) {
@@ -2837,6 +2845,12 @@
     reglaLazo(s) {
       const cuerpo = s.body;
       const fl = this.forInfo(s);
+      // for (I = 0; I < 5; I--): el contador se aleja del límite
+      if (fl && s.step.k === 'incdec' && s.step.e.k === 'id' && s.step.e.name === fl.v && !this.escribeVar(cuerpo, fl.v)) {
+        const lim = numVal(fl.bound), baja = s.step.op === '--', cumple = lim === null || (/</.test(fl.op) ? (fl.op === '<' ? fl.ini < lim : fl.ini <= lim) : (fl.op === '>' ? fl.ini > lim : fl.ini >= lim));
+        let corta = false; each(cuerpo, (x) => { if (x.k === 'break' || x.k === 'return') corta = true; });
+        if (!corta && cumple && ((baja && /^<=?$/.test(fl.op)) || (!baja && /^>=?$/.test(fl.op) && lim !== null))) this.g.warn(fl.v + ' empieza en ' + fl.ini + ' y ' + txt(s.step) + ' lo ' + (baja ? 'baja' : 'sube') + ', así que se aleja del límite de ' + txt(s.c) + ': el lazo casi no termina. ¿Querías ' + fl.v + (baja ? '++' : '--') + '?', s.line);
+      }
       const scans = []; each(cuerpo, (x) => { if (x.k === 'call' && x.name === 'scanf') scans.push(x); });
       const leidoEnLazo = []; for (const c of scans) for (const v of this.scanVars(c)) if (this.esEscalar(v)) leidoEnLazo.push(v);
       if (fl && fl.sube && !mentions(cuerpo, fl.v)) {
@@ -2967,7 +2981,7 @@
     [/no está declarada/, 'no-declarada'], [/ya fue declarada/, 'redeclarada'], [/antes de darle un valor/, 'sin-inicializar'],
     [/es const/, 'const-modificada'], [/asignación '='/, 'asignacion-en-condicion'], [/división es entre dos enteros/, 'division-entera'], [/división por cero/, 'division-cero'],
     [/falta #include|biblioteca <|conio\.h|#include|#define|directiva|#error|macro/, 'preprocesador'], [/char arrays|textos/, 'texto-no-soportado'], [/todavía no está soportado|todavía no están soportados/, 'no-soportado'], [/sin ejecutar 'return'/, 'sin-return'], [/prototipo/, 'prototipo'], [/antes de estar definida/, 'sin-prototipo'],
-    [/termina en ';'/, 'cuerpo-vacio'], [/esta instrucción (compara|no hace nada)/, 'sin-efecto'], [/'break'|'continue'/, 'break-fuera'], [/switch|'case'|'default'/, 'switch'],
+    [/termina en ';'/, 'cuerpo-vacio'], [/esta instrucción (compara|no hace nada)/, 'sin-efecto'], [/declarada afuera de estas llaves/, 'variable-tapada'], [/se aleja del límite/, 'bucle-infinito'], [/'break'|'continue'/, 'break-fuera'], [/switch|'case'|'default'|un case |escribe default/, 'switch'],
     [/siempre es verdadero/, 'condicion-constante'], [/arreglo|índice/, 'arreglo'], [/función|argumento/, 'funcion'],
     [/falta el operador|se escribe junto|menor o igual|no la palabra|hay un '.' de más|en C se escribe '|el tipo va entre paréntesis/, 'sintaxis'], [/se esperaba|falta una expresión|carácter no válido|carácter invisible|no es un tipo|no existe en C|no se escribe|no se entiende|símbolo|número .* no es válido|literal/, 'sintaxis'],
     [/matriz|corchete/, 'arreglo']
