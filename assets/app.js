@@ -2082,7 +2082,8 @@ self.postMessage({ type: 'ready' });`;
       if (tipo === 'float' && isFinite(v)) { for (let p = 1; p <= 9; p++) { const t = Number(v.toPrecision(p)); if (Math.fround(t) === v) return t; } }
       return v;
     }
-    const cambio = (p, k) => p.fnAntes === p.fn && Object.prototype.hasOwnProperty.call(p.antes, k) && p.antes[k] !== p.despues[k];
+    const clv = (x) => (x && x.filas ? x.t : x);
+    const cambio = (p, k) => p.fnAntes === p.fn && Object.prototype.hasOwnProperty.call(p.antes, k) && clv(p.antes[k]) !== clv(p.despues[k]);
     const parar = () => { if (timer) { clearInterval(timer); timer = null; $('pasoRep').textContent = 'Reproducir'; } };
     // la línea sin sus comentarios (lo que está entre comillas no se toca)
     const sinComentarios = (t) => t.replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\/.*$|\/\*.*?(?:\*\/|$)/g, (m, c) => c || '').trim();
@@ -2097,30 +2098,42 @@ self.postMessage({ type: 'ready' });`;
       let txt = sinComentarios(lineas[p.l - 1] || ''); const a = p.antes, d = p.despues;
       let m;
       // cada variable por su valor; un negativo después de un signo va entre paréntesis: 5 - (-3)
-      const sust = (e) => e.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\b[A-Za-z_]\w*\b/g, (n, i) => {
-        if (n[0] === "'" || n[0] === '"' || !Object.prototype.hasOwnProperty.call(a, n)) return n;
+      const tiene = (o, n) => Object.prototype.hasOwnProperty.call(o, n);
+      // el lugar de un arreglo escrito como V[I], V[I + 1] o M[F][C], con los valores de o; '' si no se puede saber
+      const lugar = (o, n, i1, i2) => {
+        const x = tiene(o, n) ? o[n] : null; if (!x || !x.filas || !!i2 !== x.mat) return null;
+        const num = (t) => { const m = /^\s*(\w+)\s*(?:([-+])\s*(\w+)\s*)?$/.exec(t); if (!m) return NaN; const val = (w) => (/^\d+$/.test(w) ? +w : tiene(o, w) && typeof o[w] === 'number' ? o[w] : NaN); return m[2] ? (m[2] === '+' ? val(m[1]) + val(m[3]) : val(m[1]) - val(m[3])) : val(m[1]); };
+        const f = x.mat ? num(i1) : 0, c = num(x.mat ? i2 : i1), v = x.filas[f] && x.filas[f][c];
+        return v === undefined ? null : { v, nombre: n + (x.mat ? '[' + f + ']' : '') + '[' + c + ']' };
+      };
+      const sust = (e) => e.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\b([A-Za-z_]\w*)\s*\[([^\[\]]*)\](?:\s*\[([^\[\]]*)\])?|\b[A-Za-z_]\w*\b/g, (n, ar, i1, i2, i) => {
+        if (ar) { const q = lugar(a, ar, i1, i2); if (!q) return n; return q.v[0] === '-' && /[-+*\/%]\s*$/.test(e.slice(0, i)) ? '(' + q.v + ')' : q.v; }
+        if (n[0] === "'" || n[0] === '"' || !tiene(a, n) || (a[n] && a[n].filas)) return n;
         const v = String(a[n]); return v[0] === '-' && /[-+*\/%]\s*$/.test(e.slice(0, i)) ? '(' + v + ')' : v;
       });
+      const pieDe = (t) => (/\?/.test(t) ? '<p class="paso-pie">Hay una variable sin valor («?»): en C tendría basura, un número cualquiera.</p>' : '');
       const cab = cabecera(txt);
       if (cab) {
         const lazo = cab.que !== 'if', partes = cab.que === 'for' ? cab.dentro.split(';').map((x) => x.trim()) : ['', cab.dentro, ''];
         if (lazo ? p.k === 0 || p.k === 1 : p.k === 4 || p.k === 5) {
-          const cnd = partes[1], si = p.k === 1 || p.k === 5, val = sust(cnd);
+          const cnd = partes[1], si = p.k === 1 || p.k === 5, val = /&/.test(cnd.replace(/&&/g, '')) ? cnd : sust(cnd), basura = pieDe(val);
           return '<div class="paso-fila">' + ficha('¿' + cnd + '?') + (val !== cnd ? flecha + ficha(val, 'val') : '') + flecha + ficha(si ? '✔ verdadera' : '✘ falsa', si ? 'res' : 'dest') + '</div><p class="paso-pie">'
-            + (lazo ? (si ? 'Se cumple: entra a repetir el lazo.' : 'No se cumple: el lazo termina y sigue lo de abajo.') : (si ? 'Se cumple: hace lo que está dentro del if.' : 'No se cumple: no entra al if. Si hay un else, sigue por ahí.')) + '</p>';
+            + (lazo ? (si ? 'Se cumple: entra a repetir el lazo.' : 'No se cumple: el lazo termina y sigue lo de abajo.') : (si ? 'Se cumple: hace lo que está dentro del if.' : 'No se cumple: no entra al if. Si hay un else, sigue por ahí.')) + '</p>' + basura;
         }
         if (p.k === 2) return '<div class="paso-fila">' + ficha(partes[2]) + '</div><p class="paso-pie">Termina la vuelta: se actualiza el contador (' + esc(Object.keys(d).filter((k) => cambio(p, k)).join(', ') || '—') + ') y se vuelve a preguntar la condición.</p>';
         if (p.k === 3) { if (partes[0]) txt = partes[0] + ';'; } else if (cab.resto) txt = cab.resto;   // lo que está en el mismo renglón que el for o el if
       }
       if (p.fnAntes !== p.fn) return '<div class="paso-fila">' + ficha(txt) + '</div><p class="paso-pie">' + (/^return\b|^\}/.test(txt) || p.fn === 'main' ? 'Termina la función ' + esc(p.fnAntes) + ' y vuelve a ' + esc(p.fn) + '.' : 'Entra a la función ' + esc(p.fn) + ': la memoria que se ve es la de esa función.') + '</p>';
-      if ((m = /^([A-Za-z_]\w*)\s*=\s*([^=;][^;]*);$/.exec(txt)) && /^[\w\s+\-*\/%().]+$/.test(m[2]) && Object.prototype.hasOwnProperty.call(d, m[1])) {
-        const expr = m[2].trim(), sustx = sust(expr);
-        if (/^-?\d+(\.\d+)?$/.test(expr)) return '<div class="paso-fila">' + ficha(expr, 'val') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Se guarda el valor en la caja.</p>';
-        return '<div class="paso-fila">' + ficha(expr) + (sustx !== expr ? flecha + ficha(sustx, 'val') : '') + flecha + ficha(d[m[1]], 'res') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Primero se resuelve la cuenta con los valores de ahora y después se guarda.</p>';
+      let dst = null;   // la caja donde se guarda: { v: valor, nombre }
+      if ((m = /^([A-Za-z_]\w*)\s*(?:\[([^\[\]]*)\]\s*(?:\[([^\[\]]*)\]\s*)?)?=\s*([^=;][^;]*);$/.exec(txt)) && /^[\w\s+\-*\/%().\[\]]+$/.test(m[4])) dst = m[2] !== undefined ? lugar(d, m[1], m[2], m[3]) : tiene(d, m[1]) && !(d[m[1]] && d[m[1]].filas) ? { v: d[m[1]], nombre: m[1] } : null;
+      if (dst) {
+        const expr = m[4].trim(), sustx = sust(expr);
+        if (/^-?\d+(\.\d+)?$/.test(expr)) return '<div class="paso-fila">' + ficha(expr, 'val') + flecha + ficha(dst.nombre, 'dest') + '</div><p class="paso-pie">Se guarda el valor en la caja.</p>';
+        return '<div class="paso-fila">' + ficha(expr) + (sustx !== expr ? flecha + ficha(sustx, 'val') : '') + flecha + ficha(dst.v, 'res') + flecha + ficha(dst.nombre, 'dest') + '</div>' + (pieDe(sustx) || '<p class="paso-pie">Primero se resuelve la cuenta con los valores de ahora y después se guarda.</p>');
       }
       if (/^scanf\s*\(/.test(txt)) {
-        const vs = []; txt.slice(0, (txt + ';').indexOf(';')).replace(/"(?:\\.|[^"\\])*"/g, '').replace(/&\s*([A-Za-z_]\w*)(?!\w|\s*\[)/g, (x, n) => { if (Object.prototype.hasOwnProperty.call(d, n)) vs.push(n); return x; });
-        if (vs.length) return vs.map((n, i) => '<div class="paso-fila">' + ficha(i ? 'y después' : 'teclado') + flecha + ficha(d[n], 'val') + flecha + ficha(n, 'dest') + '</div>').join('') + '<p class="paso-pie">' + (vs.length > 1 ? 'El programa espera los datos y los guarda, uno en cada variable.' : 'El programa espera un dato y lo guarda.') + '</p>';
+        const vs = []; txt.slice(0, (txt + ';').indexOf(';')).replace(/"(?:\\.|[^"\\])*"/g, '').replace(/&\s*([A-Za-z_]\w*)(?:\s*\[([^\[\]]*)\](?:\s*\[([^\[\]]*)\])?)?/g, (x, n, i1, i2) => { const q = i1 !== undefined ? lugar(d, n, i1, i2) : tiene(d, n) && !(d[n] && d[n].filas) ? { v: d[n], nombre: n } : null; if (q) vs.push(q); return x; });
+        if (vs.length) return vs.map((q, i) => '<div class="paso-fila">' + ficha(i ? 'y después' : 'teclado') + flecha + ficha(q.v, 'val') + flecha + ficha(q.nombre, 'dest') + '</div>').join('') + '<p class="paso-pie">' + (vs.length > 1 ? 'El programa espera los datos y los guarda, uno en cada variable.' : 'El programa espera un dato y lo guarda.') + '</p>';
       }
       if (/^printf\s*\(/.test(txt)) { const nuevo = p.salidaDespues.slice(p.salidaAntes.length); return '<div class="paso-fila">' + ficha(nuevo.replace(/\n/g, '↵') || '(nada)', 'val') + flecha + ficha('pantalla') + '</div><p class="paso-pie">Se escribe en la pantalla.</p>'; }
       const cam = Object.keys(d).filter((k) => cambio(p, k));
@@ -2137,7 +2150,12 @@ self.postMessage({ type: 'ready' });`;
       $('pasoNum').textContent = 'paso ' + (pos + 1) + ' de ' + pasos.length;
       let m = '';
       Object.keys(p.despues).forEach((k) => {
-        const cam = cambio(p, k);
+        const cam = cambio(p, k), x = p.despues[k];
+        if (x && x.filas) {
+          const an = p.antes[k], nueva = (f, c, v) => cam && an && an.filas && an.filas[f] && an.filas[f][c] !== v;
+          m += '<div class="paso-arr"><b>' + esc(k) + '</b>' + x.filas.map((fila, f) => '<div class="paso-celdas">' + (x.mat ? '<i>[' + f + ']</i>' : '') + fila.map((v, c) => '<span class="' + (nueva(f, c, v) ? 'cambio' : v === '?' ? 'nada' : '') + '"><small>' + c + '</small>' + esc(v) + '</span>').join('') + '</div>').join('') + (x.mas ? '<small>… (se muestra el comienzo)</small>' : '') + '</div>';
+          return;
+        }
         m += '<div class="paso-caja' + (cam ? ' cambio' : '') + '"><b>' + esc(k) + '</b><span>' + esc(p.despues[k]) + '</span><small>' + (cam ? 'antes: ' + esc(p.antes[k]) : '') + '</small></div>';
       });
       const mem = $('pasoMem'), nv = Object.keys(p.despues).length;
@@ -2145,7 +2163,7 @@ self.postMessage({ type: 'ready' });`;
       mem.classList.toggle('muchas', nv > 8);
       $('pasoMemN').textContent = (p.fn && p.fn !== 'main' ? 'función ' + p.fn : '') + (nv > 8 ? (p.fn && p.fn !== 'main' ? ' · ' : '') + nv + ' variables' : '');
       // si la caja que cambió quedó fuera de la vista del panel, se lo desplaza (solo el panel, no la ventana)
-      const cajaCam = mem.querySelector('.paso-caja.cambio');
+      const cajaCam = mem.querySelector('.paso-caja.cambio, .paso-celdas .cambio');
       if (cajaCam) { const arr = cajaCam.offsetTop - mem.offsetTop, ab = arr + cajaCam.offsetHeight; if (arr < mem.scrollTop) mem.scrollTop = arr - 8; else if (ab > mem.scrollTop + mem.clientHeight) mem.scrollTop = ab - mem.clientHeight + 8; }
       $('pasoCuenta').innerHTML = cuenta(p);
       // en el renglón de un lazo se cuentan aparte el arranque, las preguntas y las actualizaciones: así «vuelta 2 de 4» es la vuelta
@@ -2161,14 +2179,30 @@ self.postMessage({ type: 'ready' });`;
       let res; try { res = CCompiler.compile(src, { trace: true, yieldLoops: true }); } catch (e) { res = null; }
       if (!res || res.errors.length || !res.js || typeof CRT === 'undefined') { toast('El programa tiene errores: ejecútalo y corrígelos primero.'); return; }
       const q = inTxt.value.replace(/\r\n?/g, '\n'), ent = q.trim() ? q.replace(/\n$/, '').split('\n') : [];
-      const recs = []; let out = '', cancelado = false, falto = false, tope = false;
+      const recs = [], sinValor = new Map();   // sinValor: «función:variable» → true, o un Set con los lugares del arreglo que ya se cargaron
+      const foto = (v, tipo, clave) => {
+        const sin = sinValor.get(clave);
+        if (!Array.isArray(v)) return sin ? '?' : valorVisible(v, tipo);
+        // arreglo: hasta 100 lugares (o 10 x 10); los que todavía no se cargaron van con «?»
+        const cel = (x, i) => (sin && !sin.has(i) ? '?' : String(valorVisible(x, tipo)));
+        const filas = Array.isArray(v[0]) ? v.slice(0, 10).map((f, i) => (Array.isArray(f) ? f.slice(0, 10).map((x, j) => cel(x, i + ',' + j)) : [])) : [v.slice(0, 100).map((x, i) => cel(x, String(i)))];
+        return { filas, mat: Array.isArray(v[0]), mas: Array.isArray(v[0]) ? v.length > 10 || v[0].length > 10 : v.length > 100, t: JSON.stringify(filas) };
+      };
+      let out = '', cancelado = false, falto = false, tope = false;
       const io = {
         cancelled: () => cancelado,
         write(s) { out += s; if (out.length > 20000) cancelado = true; },
         readLine() { if (ent.length) return Promise.resolve(ent.shift()); falto = true; return Promise.resolve(null); },
         trace(l, v, k, fn, tipos) {
+          if (l < 0) {
+            v.forEach((x) => {
+              const c = (fn || '') + ':' + x[0];
+              if (l === -2) sinValor.set(c, new Set()); else if (!x[1]) sinValor.delete(c); else if (sinValor.has(c)) sinValor.get(c).add(x[1].join(','));
+            });
+            return;
+          }
           if (recs.length >= TOPE) { tope = true; cancelado = true; return; }
-          const w = {}; Object.keys(v).forEach((n) => { w[n] = valorVisible(v[n], tipos && tipos[n]); });
+          const w = {}; Object.keys(v).forEach((n) => { w[n] = foto(v[n], tipos && tipos[n], sinValor.has((fn || '') + ':' + n) ? (fn || '') + ':' + n : ':' + n); });
           recs.push({ l: l, k: k, v: w, out: out, fn: fn || '' });
         }
       };

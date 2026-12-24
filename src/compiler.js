@@ -1012,14 +1012,17 @@
     }
     // Paso a paso (opts.trace): antes de cada instrucción se avisa la línea y el valor de las variables visibles
     stmt(s) {
-      const r = this.stmt0(s);
+      let r = this.stmt0(s);
+      if (this.opts.trace && s.k === 'decl' && !s.static) r += this.trazaMarca(-2, s.vars.filter((v) => !v.init && !v.ptr).map((v) => [v.name]), ';');
+      if (this.opts.trace && s.k === 'expr') r += this.trazaMarca(-1, this.cargadas(s.e), ';');
       if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl' || s.k === 'while' || s.k === 'if') return r;
       return this.trazaTr(s.line, s.k === 'for' ? '3' : undefined) + ';' + (r.startsWith('{') ? '' : '\n') + r;
     }
     // Paso a paso: cada vez que se evalúa una condición se graba el resultado (lazos: k = 1 verdadera, 0 falsa; if: 5 y 4). k = 3 es el arranque de un for y 2, su actualización
-    trazaCond(c, line, esIf) {
+    trazaCond(c, line, esIf, nodo) {
       if (!this.opts.trace) return c;
-      return '($t=(' + c + '),' + this.trazaTr(line, esIf ? '$t?5:4' : '$t?1:0') + ',$t)';
+      const m = this.trazaMarca(-1, this.cargadas(nodo), '');
+      return '($t=(' + c + '),' + (m ? m + ',' : '') + this.trazaTr(line, esIf ? '$t?5:4' : '$t?1:0') + ',$t)';
     }
     // función en la que está el programa y tipo de cada variable: así el cuadro de memoria muestra 0.1 y 'a', y no 0.10000000149011612 y 97
     trazaTr(line, k) {
@@ -1027,7 +1030,27 @@
       for (const sc of this.scopes) for (const [nombre, info] of sc) if (this.trazable(nombre, info)) tipos[nombre] = info.type;
       return '$.tr(' + line + ',' + this.trazaVars() + ',' + (k || 'undefined') + ',' + JSON.stringify(this.cur ? this.cur.name || '' : '') + ',' + JSON.stringify(tipos) + ')';
     }
-    trazable(nombre, info) { return !!(info && info.js && !info.array && /^[A-Za-z_]\w*$/.test(nombre)); }
+    trazable(nombre, info) { return !!(info && info.js && !info.ptrStr && /^[A-Za-z_]\w*$/.test(nombre)); }
+    // variables que una expresión carga (A = …, A++, scanf con &A, un arreglo que recibe una función): [nombre] o, si es un lugar de un arreglo, [nombre, [índices]]
+    cargadas(e) {
+      const l = [];
+      const una = (x) => {
+        if (!x) return;
+        if (x.k === 'id') { l.push([x.name]); return; }
+        const ind = []; let b = x; while (b && b.k === 'idx') { ind.unshift(b.i); b = b.base; }
+        if (b && b.k === 'id') l.push(ind.some((i) => this.hasSideEffect(i)) ? [b.name] : [b.name, ind]);
+      };
+      if (e) this.walk(e, (x) => {
+        if (x.k === 'assign') una(x.l); else if (x.k === 'incdec') una(x.e);
+        else if (x.k === 'call') for (const a of x.args) { if (a.k === 'addr') una(a.e); else if (a.k === 'id' && x.name !== 'printf') { const i = this.lookup(a.name); if (i && i.array) una(a); } }
+      });
+      return l;
+    }
+    // aviso para el Paso a paso: -2, variables recién declaradas sin valor; -1, variables o lugares que ya lo tienen
+    trazaMarca(cod, l, fin) {
+      const p = l.filter((x) => this.trazable(x[0], this.lookup(x[0]))).map((x) => '[' + JSON.stringify(x[0]) + (x[1] ? ',[' + x[1].map((i) => 'Number(' + this.val(this.expr(i)) + ')').join(',') + ']' : '') + ']');
+      return p.length ? '$.tr(' + cod + ',[' + p.join(',') + '],undefined,' + JSON.stringify(this.cur ? this.cur.name || '' : '') + ')' + fin : '';
+    }
     trazaVars() {
       const vis = new Map();
       for (const sc of this.scopes) for (const [nombre, info] of sc) if (this.trazable(nombre, info)) vis.set(nombre, info.js);
@@ -1036,7 +1059,12 @@
     stmt0(s) {
       if (s.line) this.curLine = s.line;
       switch (s.k) {
-        case 'block': { this.push(); const b = this.stmtList(s.body); this.pop(); return '{\n' + b + '\n}'; }
+        case 'block': {
+          this.push(); const b = this.stmtList(s.body);
+          // Paso a paso: las variables del bloque dejan de verse al salir; se graba antes cómo quedaron (línea 0: no es un paso)
+          const fin = this.opts.trace && s.body.some((x) => x.k === 'decl') ? '\n' + this.trazaTr(0) + ';' : '';
+          this.pop(); return '{\n' + b + fin + '\n}';
+        }
         case 'empty': return ';';
         case 'decl': return this.declCode(s, false);
         case 'expr': {
@@ -1058,7 +1086,7 @@
           const hechasA = logA.filter((i) => i.assigned);
           if (s.a.k === 'empty') this.warn("el if termina en ';' y su cuerpo queda vacío: lo que sigue se ejecuta siempre. ¿Sobra ese ';'?", s.line, 'CTL-001');
           if (s.b && s.b.k === 'empty') this.warn("el else termina en ';' y su cuerpo queda vacío", s.line);
-          let r = 'if (' + this.trazaCond(c, s.line, true) + ') ' + this.wrap(a);
+          let r = 'if (' + this.trazaCond(c, s.line, true, s.c) + ') ' + this.wrap(a);
           const primera = this.esPrimeraVuelta(s.c);
           for (const inf of logA) { inf.assigned = primera && inf.assigned; if (hechasA.indexOf(inf) >= 0) inf.quiet = true; }
           if (s.b) { this.push(); r += ' else ' + this.wrap(this.stmt(s.b)); this.pop(); }
@@ -1084,13 +1112,13 @@
           this.loopStack.push(s); this.push(); const b = this.bodyStmt(s.body); this.pop(); this.loopStack.pop();
           this.asignarLog(sw);
           this.checkEmptyBody(s, 'while'); this.checkLoop(s, 'while');
-          return 'while (' + this.trazaCond(c, s.line) + ') ' + this.loopWrap(b);
+          return 'while (' + this.trazaCond(c, s.line, false, s.c) + ') ' + this.loopWrap(b);
         }
         case 'do': { const sd = this.assignLog.length; this.loopStack.push(s); this.push(); const b = this.bodyStmt(s.body); this.pop(); this.loopStack.pop(); this.asignarLog(sd); this.checkCondAssign(s.c); this.checkLoop(s, 'do-while'); return 'do ' + this.loopWrap(b) + ' while (' + this.cond(s.c) + ');'; }
         case 'for': {
           this.push();
           let init = '';
-          if (s.init) { this.inForInit = true; init = s.init.k === 'decl' ? this.declCode(s.init, false, true) : this.expr(s.init.e, true).c; this.inForInit = false; }
+          if (s.init) { this.inForInit = true; init = s.init.k === 'decl' ? this.declCode(s.init, false, true) : this.expr(s.init.e, true).c; this.inForInit = false; if (this.opts.trace && s.init.k !== 'decl') { const m = this.trazaMarca(-1, this.cargadas(s.init.e), ''); if (m) init += ',' + m; } }
           if (s.c) this.checkCondAssign(s.c);
           const c = s.c ? this.cond(s.c) : '';
           const sf = this.assignLog.length;
@@ -1101,7 +1129,7 @@
           this.asignarLog(sf);
           this.pop();
           this.checkEmptyBody(s, 'for'); this.checkLoop(s, 'for');
-          return 'for (' + init + ';' + (c ? this.trazaCond(c, s.line) : '') + ';' + (st && this.opts.trace ? this.trazaTr(s.line, '2') + ',' + st : st) + ') ' + this.loopWrap(b);
+          return 'for (' + init + ';' + (c ? this.trazaCond(c, s.line, false, s.c) : '') + ';' + (st && this.opts.trace ? this.trazaTr(s.line, '2') + ',' + st : st) + ') ' + this.loopWrap(b);
         }
         case 'return': {
           const rt = this.cur.ret;
