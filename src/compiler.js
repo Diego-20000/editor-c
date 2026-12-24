@@ -244,7 +244,7 @@
         // los escapes numéricos mayores a 127 (\303\261, \xc3\xb1) son bytes: si juntos forman UTF-8 válido (ñ) se vuelven ese carácter, como en gcc; si no, quedan como antes
         if (/[\uF780-\uF7FF]/.test(s)) s = s.replace(/[\uF780-\uF7FF]+/g, (run) => { const b = Uint8Array.from(Array.from(run, (ch) => ch.charCodeAt(0) - 0xF700)); try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return Array.from(b, (x) => String.fromCharCode(x)).join(''); } });
         if (j >= n) throw new CErr('cadena sin cerrar (falta la comilla ")', line, 'PRF-019');
-        out.push({ t: 'str', v: s, line }); i = j + 1; continue;
+        out.push({ t: 'str', v: s, line, s: i }); i = j + 1; continue;
       }
       if (c === "'") {
         let j = i + 1, s;
@@ -262,7 +262,7 @@
               const p1 = out[out.length - 1], p2 = out[out.length - 2];
               const kbm = p1 && p1.v === '(' && p2 && p2.v === 'printf' ? 'PRF-020' : p1 && p1.v === '(' && p2 && p2.v === 'scanf' ? 'SCN-037' : p1 && p1.v === '==' ? 'ARR-059' : p1 && p1.v === '=' && p2 && p2.v === ']' ? 'ARR-046' : vals.length > 4 ? 'SIN-052' : 'SIN-050';
               includes.avisos.push({ line, kb: kbm, msg: "entre comillas simples hay " + vals.length + " caracteres, y ahí va uno solo. ¿Qué tipo de dato guarda un solo carácter y cómo se escribe un texto?" });
-              out.push({ t: 'num', v, kind: 'int', line }); i = k + 1; continue;
+              out.push({ t: 'num', v, kind: 'int', line, s: i }); i = k + 1; continue;
             }
           }
           if (cierra) {
@@ -274,7 +274,7 @@
           }
           throw new CErr(cierra ? "entre comillas simples va un solo carácter: un texto lleva comillas dobles (\"Hola\")" : "falta cerrar la comilla simple del carácter (usa 'a' con un solo carácter)", line, kb);
         }
-        out.push({ t: 'num', v: s.charCodeAt(0), kind: 'int', line, ch: true }); i = j + 1; continue;
+        out.push({ t: 'num', v: s.charCodeAt(0), kind: 'int', line, ch: true, s: i }); i = j + 1; continue;
       }
       let op = null;
       for (const o of OPS) if (text.startsWith(o, i)) { op = o; break; }
@@ -356,6 +356,9 @@
     peek(k) { return this.t[this.p + (k || 0)] || { t: 'eof', v: '<fin del archivo>', line: this.lastLine }; }
     next() { const t = this.peek(); this.p++; return t; }
     prevLine() { return this.p > 0 ? this.t[this.p - 1].line : 1; }
+    // Paso a paso: qué parte del texto ocupa una expresión, como «desde,hasta» ('' si viene de un #define)
+    desde() { const t = this.peek(); return t.mac || t.s === undefined ? -1 : t.s; }
+    tramo(a) { const t = this.peek(); return a >= 0 && !t.mac && t.s > a ? a + ',' + t.s : ''; }
     isOp(v, k) { const t = this.peek(k); return t.t === 'op' && t.v === v; }
     isId(v, k) { const t = this.peek(k); return t.t === 'id' && t.v === v; }
     accept(v) { if (this.isOp(v)) { this.p++; return true; } return false; }
@@ -615,41 +618,41 @@
       if (t.t === 'id') {
         switch (t.v) {
           case 'if': {
-            this.next(); this.expect('(', { k: 'if' }); const c = this.expr(); this.expect(')', { k: 'if' });
+            this.next(); this.expect('(', { k: 'if' }); const a0 = this.desde(), c = this.expr(), rc = this.tramo(a0); this.expect(')', { k: 'if' });
             const a = this.stmt(); let b = null;
             if (this.isId('else')) { this.next(); if (this.isOp('(')) throw new CErr("después de 'else' no va una condición: si querías otra condición escribe 'else if (…)'", this.peek().line, 'CTL-004'); b = this.stmt(); }
-            return { k: 'if', c, a, b, line };
+            return { k: 'if', c, a, b, line, rc };
           }
           case 'while': {
-            this.next(); this.expect('('); const c = this.expr(); this.expect(')');
-            return { k: 'while', c, body: this.stmt(), line };
+            this.next(); this.expect('('); const a0 = this.desde(), c = this.expr(), rc = this.tramo(a0); this.expect(')');
+            return { k: 'while', c, body: this.stmt(), line, rc };
           }
           case 'do': {
             this.next(); const body = this.stmt();
             if (!this.isId('while')) throw new CErr("falta 'while' después del cuerpo del do", this.peek().line);
-            this.next(); this.expect('('); const c = this.expr(); this.expect(')'); this.expect(';', { k: 'do' });
-            return { k: 'do', c, body, line };
+            const lc = this.next().line; this.expect('('); const a0 = this.desde(), c = this.expr(), rc = this.tramo(a0); this.expect(')'); this.expect(';', { k: 'do' });
+            return { k: 'do', c, body, line, lc, rc };
           }
           case 'for': {
             this.next(); this.expect('(');
-            let init = null;
+            let init = null, ri = '', rc = '', rs = ''; let a0 = this.desde();
             if (this.isOp(';')) this.next();
-            else if (this.isTypeStart()) { const type = this.typeSpec(); init = this.declRest(type, line); }
-            else { init = { k: 'expr', e: this.expr(), line }; this.expect(';', { k: 'for1', e: init.e }); }
-            let c = null; if (!this.isOp(';')) c = this.expr(); this.expect(';', { k: 'for2' });
-            let step = null; if (!this.isOp(')')) step = this.expr(); this.expect(')');
-            return { k: 'for', init, c, step, body: this.stmt(), line };
+            else if (this.isTypeStart()) { const type = this.typeSpec(); init = this.declRest(type, line); const u = this.t[this.p - 1]; if (a0 >= 0 && !u.mac && u.s > a0) ri = a0 + ',' + u.s; }
+            else { init = { k: 'expr', e: this.expr(), line }; ri = this.tramo(a0); this.expect(';', { k: 'for1', e: init.e }); }
+            let c = null; if (!this.isOp(';')) { a0 = this.desde(); c = this.expr(); rc = this.tramo(a0); } this.expect(';', { k: 'for2' });
+            let step = null; if (!this.isOp(')')) { a0 = this.desde(); step = this.expr(); rs = this.tramo(a0); } this.expect(')');
+            return { k: 'for', init, c, step, body: this.stmt(), line, ri, rc, rs };
           }
           case 'return': {
-            this.next(); let e = null;
-            if (!this.isOp(';')) e = this.expr();
+            this.next(); let e = null, rc = '';
+            if (!this.isOp(';')) { const a0 = this.desde(); e = this.expr(); rc = this.tramo(a0); }
             this.expect(';', { k: 'return' });
-            return { k: 'return', e, line };
+            return { k: 'return', e, line, rc };
           }
           case 'break': this.next(); this.expect(';'); return { k: 'break', line };
           case 'continue': this.next(); this.expect(';'); return { k: 'continue', line };
           case 'switch': {
-            this.next(); this.expect('('); const e = this.expr(); this.expect(')');
+            this.next(); this.expect('('); const a0 = this.desde(), e = this.expr(), rc = this.tramo(a0); this.expect(')');
             this.expect('{');
             const items = [];
             while (!this.isOp('}')) {
@@ -659,15 +662,15 @@
               else items.push(this.stmt());
             }
             this.expect('}');
-            return { k: 'switch', e, items, line };
+            return { k: 'switch', e, items, line, rc };
           }
           case 'else': throw new CErr("'else' sin su 'if' (revisa las llaves y los ';')", line, 'CTL-003');
           case 'case': case 'default': throw new CErr("'" + t.v + "' fuera de un switch", line);
         }
       }
-      const e = this.expr();
+      const a0 = this.desde(), e = this.expr(), rc = this.tramo(a0);
       this.expect(';', { k: 'expr', e });
-      return { k: 'expr', e, line };
+      return { k: 'expr', e, line, rc };
     }
 
     expr() {
@@ -969,7 +972,7 @@
       while (ch) { ch = false; for (const f of this.funcs.values()) if (!f.async) for (const c of f.calls) { const g = this.funcs.get(c); if (g && g.async) { f.async = true; ch = true; break; } } }
       if (this.opts.yieldLoops) for (const f of this.funcs.values()) f.async = true;
       // 3) código
-      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,tr:$rt.tr,fila:$rt.fila,lit:$rt.lit,wr:$rt.wr,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
+      const out = ['const $={neg:$rt.neg,nn:$rt.nn,fabs:$rt.fabs,fmax:$rt.fmax,fmin:$rt.fmin,NANP:$rt.NANP,asin:$rt.asin,acos:$rt.acos,log10:$rt.log10,printf:$rt.printf,puts:$rt.puts,putchar:$rt.putchar,scanf:$rt.scanf,getchar:$rt.getchar,idiv:$rt.idiv,imod:$rt.imod,ix:$rt.ix,d2i:$rt.d2i,mk:$rt.mk,pad:$rt.pad,init:$rt.init,rand:$rt.rand,srand:$rt.srand,time:$rt.time,exit:$rt.exit,round:$rt.round,rint:$rt.rint,fmod:$rt.fmod,lop:$rt.lop,ldiv:$rt.ldiv,lmod:$rt.lmod,f2l:$rt.f2l,f2ul:$rt.f2ul,clock:$rt.clock,yield:$rt.yield,tr:$rt.tr,tf:$rt.tf,fila:$rt.fila,lit:$rt.lit,wr:$rt.wr,cstr:$rt.cstr,tostr:$rt.tostr,strlen:$rt.strlen,strcpy:$rt.strcpy,strncpy:$rt.strncpy,strcat:$rt.strcat,strncat:$rt.strncat,strcmp:$rt.strcmp,strncmp:$rt.strncmp,strcspn:$rt.strcspn,strspn:$rt.strspn,atoi:$rt.atoi,atol:$rt.atol,atof:$rt.atof,sprintf:$rt.sprintf,snprintf:$rt.snprintf,fgets:$rt.fgets,gets:$rt.gets};', 'let $t;let $y=0;'];
       for (const it of this.items) if (it.k === 'decl') out.push(this.declCode(it, true));
       const fcs = [];
       for (const it of this.items) if (it.k === 'func') fcs.push(this.funcCode(it));
@@ -997,13 +1000,15 @@
       const ps = [];
       for (const p of f.params) { this.declare(p.name, p.array ? { type: p.type, js: 'v_' + p.name, assigned: true, array: true, ndims: p.dims, param: true, punt: p.punt } : { type: p.type, js: 'v_' + p.name, assigned: true, scalar: true, param: true }, p.line); ps.push('v_' + p.name); }
       const body = this.stmtList(f.body.body);
-      const trazaFin = this.opts.trace && f.name === 'main' ? '\n' + this.trazaTr(0) + ';' : '';   // estado final del programa
+      const trazaFin = this.opts.trace ? '\n' + this.trazaTr(0) + ';' : '';   // estado final del programa
       this.pop();
       if (info.ret !== 'void' && f.name !== 'main' && !this.alwaysReturns(f.body)) { let hayRet = false; each(f.body, (x) => { if (x.k === 'return') hayRet = true; }); this.warn("la función '" + f.name + "' puede terminar sin ejecutar 'return' en algún caso: en C devuelve un valor basura. Agrega un return al final", f.body.end || f.line, hayRet ? 'FUN-012' : 'FUN-011'); }
       this.cur = null;
-      const tail = f.name === 'main' ? trazaFin + '\nreturn 0;' : '';
+      const tail = trazaFin + (f.name === 'main' ? '\nreturn 0;' : '');
       if (f.name === 'main') ps.forEach((q, i) => { ps[i] = i === 0 ? q + '=1' : i === 1 ? q + '=[$.cstr("./a.out")]' : q; });
       let temps = ''; for (let i = 1; i <= this.ntemp; i++) temps += 'let $a' + i + ',$i' + i + ';';
+      // Paso a paso: entrar a la función, y al terminar una void, cómo quedaron sus variables
+      if (this.opts.trace && f.name !== 'main') temps = '$.tr(-3,' + JSON.stringify([f.name, f.params.map((q) => q.name)]) + ');' + temps;
       return (info.async ? 'async ' : '') + 'function f_' + f.name + '(' + ps.join(',') + '){let $t;' + temps + this.fnHoist.join('') + '\n' + body + tail + '\n}';
     }
     stmtList(arr) {
@@ -1012,23 +1017,34 @@
     }
     // Paso a paso (opts.trace): antes de cada instrucción se avisa la línea y el valor de las variables visibles
     stmt(s) {
-      let r = this.stmt0(s);
+      if (this.opts.trace && (s.k === 'while' || s.k === 'do' || s.k === 'for')) s.lazo = this.nlazo = (this.nlazo || 0) + 1;
+      // una declaración es un paso solo si llama a una función: int X = doble(3);
+      let llama = ''; if (this.opts.trace && s.k === 'decl') each(s.vars, (x) => { if (x.k === 'call' && this.funcs.has(x.name) && !llama) llama = this.trazaTr(s.line) + ';\n'; });
+      let r = this.stmt0(s); if (llama) r = llama + r;
       if (this.opts.trace && s.k === 'decl' && !s.static) r += this.trazaMarca(-2, s.vars.filter((v) => !v.init && !v.ptr).map((v) => [v.name]), ';');
       if (this.opts.trace && s.k === 'expr') r += this.trazaMarca(-1, this.cargadas(s.e), ';');
-      if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl' || s.k === 'while' || s.k === 'if') return r;
-      return this.trazaTr(s.line, s.k === 'for' ? '3' : undefined) + ';' + (r.startsWith('{') ? '' : '\n') + r;
+      if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl' || s.k === 'if') return r;
+      const lazo = s.k === 'while' || s.k === 'do' || s.k === 'for' ? '$.tr(-5,' + s.lazo + ');' : '';
+      if (s.k === 'while') return lazo + '\n' + r;
+      const k = s.k === 'break' ? (this.enSwitch() ? 9 : 8) : { for: 3, switch: 7, continue: 10, return: 11, do: 12 }[s.k];
+      return lazo + this.trazaTr(s.line, k, s.k === 'for' ? s.ri : s.k === 'do' ? '' : s.rc) + ';' + (r.startsWith('{') ? '' : '\n') + r;
     }
-    // Paso a paso: cada vez que se evalúa una condición se graba el resultado (lazos: k = 1 verdadera, 0 falsa; if: 5 y 4). k = 3 es el arranque de un for y 2, su actualización
-    trazaCond(c, line, esIf, nodo) {
+    enSwitch() { return !!this.dentro && this.dentro[this.dentro.length - 1] === 's'; }
+    /* Paso a paso: cada vez que se evalúa una condición se graba el resultado (lazos: k = 1 verdadera, 0 falsa; if: 5 y 4). Los otros k: 3 arranque de un for y 2,
+       su actualización; 6 volvió de una función; 7 switch; 8 break de un lazo y 9 de un switch; 10 continue; 11 return; 12 empieza un do.
+       Con número de línea negativo no es un paso: -1 y -2, variables con y sin valor; -3, entra a una función; -5, empieza un lazo. */
+    trazaCond(c, line, esIf, nodo, r, lazo) {
       if (!this.opts.trace) return c;
       const m = this.trazaMarca(-1, this.cargadas(nodo), '');
-      return '($t=(' + c + '),' + (m ? m + ',' : '') + this.trazaTr(line, esIf ? '$t?5:4' : '$t?1:0') + ',$t)';
+      // si la condición cambia algo (I-- > 0, scanf), se graba también cómo estaba todo antes de evaluarla (k = 13, línea 0)
+      return '(' + (this.hasSideEffect(nodo) ? this.trazaTr(0, 13, r) + ',' : '') + '$t=(' + c + '),' + (m ? m + ',' : '') + this.trazaTr(line, esIf ? '$t?5:4' : '$t?1:0', r, lazo) + ',$t)';
     }
     // función en la que está el programa y tipo de cada variable: así el cuadro de memoria muestra 0.1 y 'a', y no 0.10000000149011612 y 97
-    trazaTr(line, k) {
+    trazaTr(line, k, r, ex) { return '$.tr(' + this.trazaArgs(line, k, r, ex) + ')'; }
+    trazaArgs(line, k, r, ex) {
       const tipos = {};
       for (const sc of this.scopes) for (const [nombre, info] of sc) if (this.trazable(nombre, info)) tipos[nombre] = info.type;
-      return '$.tr(' + line + ',' + this.trazaVars() + ',' + (k || 'undefined') + ',' + JSON.stringify(this.cur ? this.cur.name || '' : '') + ',' + JSON.stringify(tipos) + ')';
+      return line + ',' + this.trazaVars() + ',' + (k || 'undefined') + ',' + JSON.stringify(this.cur ? this.cur.name || '' : '') + ',' + JSON.stringify(tipos) + ',' + JSON.stringify(r || '') + ',' + (ex ? JSON.stringify(ex) : 'undefined');
     }
     trazable(nombre, info) { return !!(info && info.js && !info.ptrStr && /^[A-Za-z_]\w*$/.test(nombre)); }
     // variables que una expresión carga (A = …, A++, scanf con &A, un arreglo que recibe una función): [nombre] o, si es un lugar de un arreglo, [nombre, [índices]]
@@ -1058,6 +1074,7 @@
     }
     stmt0(s) {
       if (s.line) this.curLine = s.line;
+      this.tramoSt = s.k === 'do' || s.k === 'for' ? '' : s.rc || '';
       switch (s.k) {
         case 'block': {
           this.push(); const b = this.stmtList(s.body);
@@ -1086,7 +1103,7 @@
           const hechasA = logA.filter((i) => i.assigned);
           if (s.a.k === 'empty') this.warn("el if termina en ';' y su cuerpo queda vacío: lo que sigue se ejecuta siempre. ¿Sobra ese ';'?", s.line, 'CTL-001');
           if (s.b && s.b.k === 'empty') this.warn("el else termina en ';' y su cuerpo queda vacío", s.line);
-          let r = 'if (' + this.trazaCond(c, s.line, true, s.c) + ') ' + this.wrap(a);
+          let r = 'if (' + this.trazaCond(c, s.line, true, s.c, s.rc) + ') ' + this.wrap(a);
           const primera = this.esPrimeraVuelta(s.c);
           for (const inf of logA) { inf.assigned = primera && inf.assigned; if (hechasA.indexOf(inf) >= 0) inf.quiet = true; }
           if (s.b) { this.push(); r += ' else ' + this.wrap(this.stmt(s.b)); this.pop(); }
@@ -1112,24 +1129,26 @@
           this.loopStack.push(s); this.push(); const b = this.bodyStmt(s.body); this.pop(); this.loopStack.pop();
           this.asignarLog(sw);
           this.checkEmptyBody(s, 'while'); this.checkLoop(s, 'while');
-          return 'while (' + this.trazaCond(c, s.line, false, s.c) + ') ' + this.loopWrap(b);
+          return 'while (' + this.trazaCond(c, s.line, false, s.c, s.rc, [s.lazo, 0]) + ') ' + this.loopWrap(b);
         }
-        case 'do': { const sd = this.assignLog.length; this.loopStack.push(s); this.push(); const b = this.bodyStmt(s.body); this.pop(); this.loopStack.pop(); this.asignarLog(sd); this.checkCondAssign(s.c); this.checkLoop(s, 'do-while'); return 'do ' + this.loopWrap(b) + ' while (' + this.cond(s.c) + ');'; }
+        case 'do': { const sd = this.assignLog.length; this.loopStack.push(s); this.push(); const b = this.bodyStmt(s.body); this.pop(); this.loopStack.pop(); this.asignarLog(sd); this.checkCondAssign(s.c); this.checkLoop(s, 'do-while'); this.tramoSt = s.rc; return 'do ' + this.loopWrap(b) + ' while (' + this.trazaCond(this.cond(s.c), s.lc || s.line, false, s.c, s.rc, [s.lazo, 1]) + ');'; }
         case 'for': {
           this.push();
           let init = '';
           if (s.init) { this.inForInit = true; init = s.init.k === 'decl' ? this.declCode(s.init, false, true) : this.expr(s.init.e, true).c; this.inForInit = false; if (this.opts.trace && s.init.k !== 'decl') { const m = this.trazaMarca(-1, this.cargadas(s.init.e), ''); if (m) init += ',' + m; } }
           if (s.c) this.checkCondAssign(s.c);
-          const c = s.c ? this.cond(s.c) : '';
+          this.tramoSt = s.rc; const c = s.c ? this.cond(s.c) : '';
           const sf = this.assignLog.length;
           this.loopStack.push(s);
           const b = this.bodyStmt(s.body);
-          const st = s.step ? this.expr(s.step, true).c : '';
+          this.tramoSt = s.rs; const st = s.step ? this.expr(s.step, true).c : '';
           this.loopStack.pop();
           this.asignarLog(sf);
+          // Paso a paso: antes de cerrar el ámbito, para que se vea la variable de for (int I = 0; …)
+          const pre = c ? this.trazaCond(c, s.line, false, s.c, s.rc, [s.lazo, 0]) : '', act = st && this.opts.trace ? this.trazaTr(s.line, '2', s.rs) + ',' + st : st;
           this.pop();
           this.checkEmptyBody(s, 'for'); this.checkLoop(s, 'for');
-          return 'for (' + init + ';' + (c ? this.trazaCond(c, s.line, false, s.c) : '') + ';' + (st && this.opts.trace ? this.trazaTr(s.line, '2') + ',' + st : st) + ') ' + this.loopWrap(b);
+          return 'for (' + init + ';' + pre + ';' + act + ') ' + this.loopWrap(b);
         }
         case 'return': {
           const rt = this.cur.ret;
@@ -1146,7 +1165,7 @@
           const e = this.expr(s.e);
           if (!INTLIKE.has(e.t)) this.err('el switch necesita un valor entero', s.line, 'CTL-010');
           if (s.items.length && s.items[0].k !== 'case' && s.items[0].k !== 'default') this.err("dentro de un switch las instrucciones tienen que ir después de un 'case' o 'default'", s.items[0].line || s.line);
-          this.push(); this.switchDepth++;
+          this.push(); this.switchDepth++; (this.dentro = this.dentro || []).push('s');
           let out = 'switch (' + (BIG.has(e.t) ? 'Number(' + this.val(e) + ')' : this.val(e)) + ') {\n';
           const seen = new Set(); let hasDefault = false; let lastStmt = null, arriba = '';
           const termina = (st) => !!st && (st.k === 'break' || st.k === 'return' || st.k === 'continue' || (st.k === 'expr' && st.e.k === 'call' && st.e.name === 'exit') || (st.k === 'block' && termina(st.body[st.body.length - 1])) || (st.k === 'if' && st.b && termina(st.a) && termina(st.b)));
@@ -1175,7 +1194,7 @@
               out += c1 + '\n'; lastStmt = it;
             }
           }
-          this.switchDepth--; this.pop();
+          this.switchDepth--; this.dentro.pop(); this.pop();
           return arriba ? '{\n' + arriba + out + '}\n}' : out + '}';
         }
       }
@@ -1254,7 +1273,7 @@
         this.warn('en este ' + kind + ' ninguna variable de la condición (' + Array.from(new Set(ids)).join(', ') + ') cambia dentro del lazo: es probable que nunca termine', s.line, kb);
       }
     }
-    bodyStmt(b) { this.loopDepth++; const r = this.stmt(b); this.loopDepth--; return r; }
+    bodyStmt(b) { this.loopDepth++; (this.dentro = this.dentro || []).push('l'); const r = this.stmt(b); this.dentro.pop(); this.loopDepth--; return r; }
     isConstExpr(n) {
       if (n.k === 'num') return true;
       if (n.k === 'un') return this.isConstExpr(n.e);
@@ -1932,7 +1951,8 @@
       });
       const hc = this.hoistArgs(args, a);
       const call = 'f_' + name + '(' + hc.codes.join(',') + ')';
-      const cc = f.async ? '(await ' + call + ')' : call;
+      let cc = f.async ? '(await ' + call + ')' : call;
+      if (this.opts.trace && this.cur && f.node) cc = '$.tf(' + cc + ',' + this.trazaArgs(n.line, 6, this.tramoSt, [name, f.ret]) + ')';   // Paso a paso: volvió de la función
       return { c: hc.pre ? '(' + hc.pre + cc + ')' : cc, t: f.ret };
     }
 

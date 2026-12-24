@@ -577,7 +577,8 @@
       lit(s) { const a = cstr(s); a.fijo = true; return a; },   // texto escrito en el programa: en C está en memoria que no se puede modificar
       wr(a, line) { if (a.fijo) throw new CRuntimeError(FIJO, line); return a; },
       fila(m, i, line) { if (!(i >= 0 && i < m.length)) throw new CRuntimeError('índice ' + i + ' fuera del arreglo (va de 0 a ' + (m.length - 1) + ')', line); return m[i]; },
-      tr(line, vars, k, fn, tipos) { if (io.trace) io.trace(line, vars, k, fn, tipos); },
+      tr(...a) { if (io.trace) io.trace(...a); },
+      tf(v, ...a) { if (io.trace) io.trace(...a, v); return v; },   // Paso a paso: al volver de una función, con lo que devolvió
       yield: async function () { await new Promise((res) => setTimeout(res, 0)); if (io.cancelled && io.cancelled()) throw new ExitSignal(-999); },
       rand, srand(s) { nextRand = makeRand(s); return 0; },
       time() { return BigInt(Math.floor(Date.now() / 1000)); },
