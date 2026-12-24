@@ -1795,7 +1795,11 @@ self.postMessage({ type: 'ready' });`;
       }
       return -1;
     };
-    const todo = String(salida).split('\n').map(llano).join('\n'), nums = numeros(todo);
+    // sin el \n los mensajes quedan pegados («BAJOEstado: MEDIO», «28 diasTiene 29 dias», «BIENALTA»): se separan para leerlos como lo que son
+    let todo = String(salida).normalize('NFC').replace(/([\p{Ll}\d.!;])(?=\p{Lu}\p{L})|(\p{Lu}{2})(?=\p{Lu}\p{Ll})/gu, '$&\n').split('\n').map(llano).join('\n');
+    const mensajes = [p.e].concat(p.x || []).join('\n').split('\n').map(llano).filter((t) => /^\p{L}{3}/u.test(t));
+    mensajes.forEach((q) => mensajes.forEach((z) => { todo = todo.split(q + z).join(q + '\n' + z); }));
+    const nums = numeros(todo);
     const renglones = (e) => String(e).split('\n').map((l) => l.trim()).filter(Boolean);
     const mira = (e, suelto) => {
       const usados = [], libre = (i, j) => usados.every((u) => j <= u[0] || i >= u[1]);

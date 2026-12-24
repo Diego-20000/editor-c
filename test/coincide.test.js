@@ -25,7 +25,10 @@ const ejercicio = [   // [prueba, salida desde el último dato, coincide]
   [{ e: '6.17\n13', o: ['LENTAS\n13\nRÁPIDAS\n6.17'] }, 'Lentas: 13.00\nRapidas: 6.17', true], [{ e: '6.17\n13', o: ['LENTAS\n13\nRÁPIDAS\n6.17'] }, 'Rapidas: 13.00\nLentas: 6.17', false],
   [{ e: '120', x: ['80', '95'], ult: 1 }, 'Cocina: 120\nLuz: 80\nClima: 95\nEl mayor es: 120', true], [{ e: '120', x: ['80', '95'], ult: 1 }, 'Cocina: 120\nLuz: 80\nClima: 95\nEl mayor es: 95', false], [{ e: '120', x: ['80', '95'], ult: 1 }, '120 es mayor que 80 y 95', true],
   // y errores que antes pasaban
-  [{ e: '300\n500', ult: 1 }, 'Ingresaste 500 y 300\nOrdenados: 500 300', false], [{ e: '300\n500', ult: 1 }, 'Ingresaste 500 y 300\nOrdenados: 300 500', true], [{ e: '0', x: ['9'], ult: 1 }, '9 x 0 = 9', false], [{ e: '0', x: ['9'], ult: 1 }, '9 x 0 = 0', true]
+  [{ e: '300\n500', ult: 1 }, 'Ingresaste 500 y 300\nOrdenados: 500 300', false], [{ e: '300\n500', ult: 1 }, 'Ingresaste 500 y 300\nOrdenados: 300 500', true], [{ e: '0', x: ['9'], ult: 1 }, '9 x 0 = 9', false], [{ e: '0', x: ['9'], ult: 1 }, '9 x 0 = 0', true],
+  // mensajes pegados por no poner \n: el correcto vale y el que sobra se ve
+  [{ e: 'BAJO', x: ['CRÍTICO', 'MEDIO'] }, 'Estado: CRÍTICOEstado: BAJO', false], [{ e: 'MEDIO', x: ['BAJO'] }, 'BAJOMEDIO', false], [{ e: '29', x: ['28'] }, 'Tiene 28 diasTiene 29 dias', false],
+  [{ e: 'NO HAY RÁPIDAS\n13' }, 'NO HAY RAPIDASPromedio de lentas: 13.00', true], [{ e: '16\nESCOLAR' }, '16ESCOLAR', true], [{ e: 'BIEN', x: ['ALTA'] }, 'Esta bien', true], [{ e: 'BAJO' }, 'TRABAJO', false],
 ];
 // el veredicto: hay que leer todos los datos y ninguno de más; una pausa al final no molesta
 const v = a.indexOf('  function pruVeredicto('), veredicto = new Function('revisaEjercicio', 'loQueFalta', 'return (' + a.slice(v, a.indexOf('\n  }\n', v) + 5).trim() + ')')(revisa, loQueFalta);
