@@ -1013,13 +1013,13 @@
     // Paso a paso (opts.trace): antes de cada instrucción se avisa la línea y el valor de las variables visibles
     stmt(s) {
       const r = this.stmt0(s);
-      if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl' || s.k === 'while') return r;
-      return this.trazaTr(s.line) + ';' + (r.startsWith('{') ? '' : '\n') + r;
+      if (!this.opts.trace || !s.line || s.k === 'block' || s.k === 'empty' || s.k === 'decl' || s.k === 'while' || s.k === 'if') return r;
+      return this.trazaTr(s.line, s.k === 'for' ? '3' : undefined) + ';' + (r.startsWith('{') ? '' : '\n') + r;
     }
-    // Paso a paso: cada vez que se evalúa la condición de un lazo se graba el resultado (k = 1 verdadera, 0 falsa)
-    trazaCond(c, line) {
+    // Paso a paso: cada vez que se evalúa una condición se graba el resultado (lazos: k = 1 verdadera, 0 falsa; if: 5 y 4). k = 3 es el arranque de un for y 2, su actualización
+    trazaCond(c, line, esIf) {
       if (!this.opts.trace) return c;
-      return '($t=(' + c + '),' + this.trazaTr(line, '$t?1:0') + ',$t)';
+      return '($t=(' + c + '),' + this.trazaTr(line, esIf ? '$t?5:4' : '$t?1:0') + ',$t)';
     }
     // función en la que está el programa y tipo de cada variable: así el cuadro de memoria muestra 0.1 y 'a', y no 0.10000000149011612 y 97
     trazaTr(line, k) {
@@ -1058,7 +1058,7 @@
           const hechasA = logA.filter((i) => i.assigned);
           if (s.a.k === 'empty') this.warn("el if termina en ';' y su cuerpo queda vacío: lo que sigue se ejecuta siempre. ¿Sobra ese ';'?", s.line, 'CTL-001');
           if (s.b && s.b.k === 'empty') this.warn("el else termina en ';' y su cuerpo queda vacío", s.line);
-          let r = 'if (' + c + ') ' + this.wrap(a);
+          let r = 'if (' + this.trazaCond(c, s.line, true) + ') ' + this.wrap(a);
           for (const inf of logA) { inf.assigned = false; if (hechasA.indexOf(inf) >= 0) inf.quiet = true; }
           if (s.b) { this.push(); r += ' else ' + this.wrap(this.stmt(s.b)); this.pop(); }
           const logB = this.assignLog.slice(sb);

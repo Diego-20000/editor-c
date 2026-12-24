@@ -2081,19 +2081,33 @@ self.postMessage({ type: 'ready' });`;
     }
     const cambio = (p, k) => p.fnAntes === p.fn && Object.prototype.hasOwnProperty.call(p.antes, k) && p.antes[k] !== p.despues[k];
     const parar = () => { if (timer) { clearInterval(timer); timer = null; $('pasoRep').textContent = 'Reproducir'; } };
+    // la línea sin sus comentarios (lo que está entre comillas no se toca)
+    const sinComentarios = (t) => t.replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\/.*$|\/\*.*?(?:\*\/|$)/g, (m, c) => c || '').trim();
+    // «for (…) resto», «while (…) resto», «else if (…) resto» → { que, dentro, resto }
+    function cabecera(t) {
+      const m = /^(?:\}\s*)?(?:else\s+)?(for|while|if)\s*\(/.exec(t); if (!m) return null;
+      let n = 1, i = m[0].length;
+      for (; i < t.length && n; i++) { if (t[i] === '"' || t[i] === "'") { const c = t[i]; for (i++; i < t.length && t[i] !== c; i++) if (t[i] === '\\') i++; } else if (t[i] === '(') n++; else if (t[i] === ')') n--; }
+      return { que: m[1], dentro: t.slice(m[0].length, n ? t.length : i - 1).trim(), resto: n ? '' : t.slice(i).replace(/^\s*\{\s*/, '').trim() };
+    }
     function cuenta(p) {
-      let txt = (lineas[p.l - 1] || '').trim(); const a = p.antes, d = p.despues;
+      let txt = sinComentarios(lineas[p.l - 1] || ''); const a = p.antes, d = p.despues;
       let m;
-      const sust = (e) => e.replace(/\b[A-Za-z_]\w*\b/g, (n) => (Object.prototype.hasOwnProperty.call(a, n) ? String(a[n]) : n));
-      const lazo = /^(for|while)\s*\((.*)\)\s*\{?\s*$/.exec(txt);
-      if (lazo) {
-        const partes = lazo[1] === 'for' ? lazo[2].split(';').map((x) => x.trim()) : ['', lazo[2].trim(), ''];
-        if (p.k === 0 || p.k === 1) {
-          const cnd = partes[1], si = p.k === 1;
-          return '<div class="paso-fila">' + ficha('¿' + cnd + '?') + flecha + ficha(sust(cnd), 'val') + flecha + ficha(si ? '✔ verdadera' : '✘ falsa', si ? 'res' : 'dest') + '</div><p class="paso-pie">' + (si ? 'Se cumple: entra a repetir el lazo.' : 'No se cumple: el lazo termina y sigue lo de abajo.') + '</p>';
+      // cada variable por su valor; un negativo después de un signo va entre paréntesis: 5 - (-3)
+      const sust = (e) => e.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\b[A-Za-z_]\w*\b/g, (n, i) => {
+        if (n[0] === "'" || n[0] === '"' || !Object.prototype.hasOwnProperty.call(a, n)) return n;
+        const v = String(a[n]); return v[0] === '-' && /[-+*\/%]\s*$/.test(e.slice(0, i)) ? '(' + v + ')' : v;
+      });
+      const cab = cabecera(txt);
+      if (cab) {
+        const lazo = cab.que !== 'if', partes = cab.que === 'for' ? cab.dentro.split(';').map((x) => x.trim()) : ['', cab.dentro, ''];
+        if (lazo ? p.k === 0 || p.k === 1 : p.k === 4 || p.k === 5) {
+          const cnd = partes[1], si = p.k === 1 || p.k === 5, val = sust(cnd);
+          return '<div class="paso-fila">' + ficha('¿' + cnd + '?') + (val !== cnd ? flecha + ficha(val, 'val') : '') + flecha + ficha(si ? '✔ verdadera' : '✘ falsa', si ? 'res' : 'dest') + '</div><p class="paso-pie">'
+            + (lazo ? (si ? 'Se cumple: entra a repetir el lazo.' : 'No se cumple: el lazo termina y sigue lo de abajo.') : (si ? 'Se cumple: hace lo que está dentro del if.' : 'No se cumple: no entra al if. Si hay un else, sigue por ahí.')) + '</p>';
         }
         if (p.k === 2) return '<div class="paso-fila">' + ficha(partes[2]) + '</div><p class="paso-pie">Termina la vuelta: se actualiza el contador (' + esc(Object.keys(d).filter((k) => cambio(p, k)).join(', ') || '—') + ') y se vuelve a preguntar la condición.</p>';
-        if (lazo[1] === 'for' && partes[0]) txt = partes[0] + ';';
+        if (p.k === 3) { if (partes[0]) txt = partes[0] + ';'; } else if (cab.resto) txt = cab.resto;   // lo que está en el mismo renglón que el for o el if
       }
       if (p.fnAntes !== p.fn) return '<div class="paso-fila">' + ficha(txt) + '</div><p class="paso-pie">' + (/^return\b|^\}/.test(txt) || p.fn === 'main' ? 'Termina la función ' + esc(p.fnAntes) + ' y vuelve a ' + esc(p.fn) + '.' : 'Entra a la función ' + esc(p.fn) + ': la memoria que se ve es la de esa función.') + '</p>';
       if ((m = /^([A-Za-z_]\w*)\s*=\s*([^=;][^;]*);$/.exec(txt)) && /^[\w\s+\-*\/%().]+$/.test(m[2]) && Object.prototype.hasOwnProperty.call(d, m[1])) {
@@ -2101,7 +2115,10 @@ self.postMessage({ type: 'ready' });`;
         if (/^-?\d+(\.\d+)?$/.test(expr)) return '<div class="paso-fila">' + ficha(expr, 'val') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Se guarda el valor en la caja.</p>';
         return '<div class="paso-fila">' + ficha(expr) + (sustx !== expr ? flecha + ficha(sustx, 'val') : '') + flecha + ficha(d[m[1]], 'res') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">Primero se resuelve la cuenta con los valores de ahora y después se guarda.</p>';
       }
-      if ((m = /scanf\s*\(.*&\s*([A-Za-z_]\w*)/.exec(txt)) && Object.prototype.hasOwnProperty.call(d, m[1])) return '<div class="paso-fila">' + ficha('teclado') + flecha + ficha(d[m[1]], 'val') + flecha + ficha(m[1], 'dest') + '</div><p class="paso-pie">El programa espera un dato y lo guarda.</p>';
+      if (/^scanf\s*\(/.test(txt)) {
+        const vs = []; txt.slice(0, (txt + ';').indexOf(';')).replace(/"(?:\\.|[^"\\])*"/g, '').replace(/&\s*([A-Za-z_]\w*)(?!\w|\s*\[)/g, (x, n) => { if (Object.prototype.hasOwnProperty.call(d, n)) vs.push(n); return x; });
+        if (vs.length) return vs.map((n, i) => '<div class="paso-fila">' + ficha(i ? 'y después' : 'teclado') + flecha + ficha(d[n], 'val') + flecha + ficha(n, 'dest') + '</div>').join('') + '<p class="paso-pie">' + (vs.length > 1 ? 'El programa espera los datos y los guarda, uno en cada variable.' : 'El programa espera un dato y lo guarda.') + '</p>';
+      }
       if (/^printf\s*\(/.test(txt)) { const nuevo = p.salidaDespues.slice(p.salidaAntes.length); return '<div class="paso-fila">' + ficha(nuevo.replace(/\n/g, '↵') || '(nada)', 'val') + flecha + ficha('pantalla') + '</div><p class="paso-pie">Se escribe en la pantalla.</p>'; }
       const cam = Object.keys(d).filter((k) => cambio(p, k));
       return '<div class="paso-fila">' + ficha(txt) + '</div><p class="paso-pie">' + (cam.length ? 'Cambió: ' + esc(cam.join(', ')) + '.' : 'No cambió ninguna variable.') + '</p>';
@@ -2128,7 +2145,9 @@ self.postMessage({ type: 'ready' });`;
       const cajaCam = mem.querySelector('.paso-caja.cambio');
       if (cajaCam) { const arr = cajaCam.offsetTop - mem.offsetTop, ab = arr + cajaCam.offsetHeight; if (arr < mem.scrollTop) mem.scrollTop = arr - 8; else if (ab > mem.scrollTop + mem.clientHeight) mem.scrollTop = ab - mem.clientHeight + 8; }
       $('pasoCuenta').innerHTML = cuenta(p);
-      const veces = pasos.filter((q) => q.l === p.l).length, vez = pasos.slice(0, pos + 1).filter((q) => q.l === p.l).length;
+      // en el renglón de un lazo se cuentan aparte el arranque, las preguntas y las actualizaciones: así «vuelta 2 de 4» es la vuelta
+      const tipo = (q) => (q.k === 5 ? 4 : q.k), igual = (q) => q.l === p.l && tipo(q) === tipo(p);
+      const veces = pasos.filter(igual).length, vez = pasos.slice(0, pos + 1).filter(igual).length;
       $('pasoVuelta').textContent = veces > 1 ? '↻ vuelta ' + vez + ' de ' + veces : '';
       $('pasoPant').textContent = p.salidaDespues || '(todavía no se mostró nada)';
       $('pasoAtr').disabled = pos === 0; $('pasoSig').disabled = $('pasoFin').disabled = pos === pasos.length - 1;
