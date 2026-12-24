@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-0NWMBLuON3VV+sW9DiSKOYNcdcbTAp5DDDFC7mOMfQ0=' 'sha256-Drsv5eLXy2Fc62Il4ABFctx5nnhwNEV/fMkMvWyTXEc=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-IoEr/Zi0O3P3DR4cQpypL4mAcxb9arIcCB0/L3d7p7Y=' 'sha256-uspFYaIn86cykZiAiTqus62rwg6n0z662kvrPVDyaFc=' 'sha256-bqQ3vilqm694+BfsDKnG5QrsfxBtl9+6hIudGXyVrQI=' 'sha256-qQ+iLK8YAtJILUQ8Hn9RNiW9ov+wkuMpNG2xOVdbtQE=' 'sha256-iRos8heKcwKQ4DaCXRuLpQYemKvmBbWBwbnat827SmY=' 'sha256-AfMHub5f6wvQCQYCa2yduoe5/1cN0/m08M553ItZrEw=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-qxAI1FjVqOE23UeZGqtmfbcPt36sV2O+GOIRy88+1Ds='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-0NWMBLuON3VV+sW9DiSKOYNcdcbTAp5DDDFC7mOMfQ0=' 'sha256-Drsv5eLXy2Fc62Il4ABFctx5nnhwNEV/fMkMvWyTXEc=' 'sha256-3PcC9nUVNwkaaKwUbQu6NfvC6hwzbNdXOCgcmNlaXd8=' 'sha256-IoEr/Zi0O3P3DR4cQpypL4mAcxb9arIcCB0/L3d7p7Y=' 'sha256-5Ozg++2KvsZHp4KiAS17e2l9Af1cjkjU82Lg4GiA1e4=' 'sha256-bqQ3vilqm694+BfsDKnG5QrsfxBtl9+6hIudGXyVrQI=' 'sha256-8t9FKZPWHr9LP2hhRgWl5b6H3rHbe9PQM/hAu5HsWGU=' 'sha256-iRos8heKcwKQ4DaCXRuLpQYemKvmBbWBwbnat827SmY=' 'sha256-AfMHub5f6wvQCQYCa2yduoe5/1cN0/m08M553ItZrEw=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-qxAI1FjVqOE23UeZGqtmfbcPt36sV2O+GOIRy88+1Ds='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>Editor C</title>
@@ -5767,11 +5767,12 @@ var EJERCICIOS = [
       if (u && v && u !== v && /^[A-Za-z_]\w*$/.test(u) && /^[A-Za-z_]\w*$/.test(v)) mapa[v] = u;
     });
     const claves = Object.keys(mapa);
-    const re = claves.length ? new RegExp('(?<![\\p{L}\\d_])(' + claves.map((k) => k.replace(/[^\w]/g, '\\$&')).join('|') + ')(?![\\p{L}\\d_])', 'gu') : null;
+    const re = claves.length ? new RegExp('(' + claves.map((k) => k.replace(/[^\w]/g, '\\$&')).join('|') + ')(?![\\p{L}\\d_])', 'gu') : null;
     return (t) => {
       if (typeof t !== 'string') return '';
       t = t.replace(/^L[ií]nea \d+:\s*/, '');
       if (re) t = t.replace(re, (m, g, off, all) => {
+        if (/[\p{L}\d_]$/u.test(all.slice(0, off))) return m;   // es el final de otra palabra; (?<!…) no existe en Safari 15 y rompía el panel
         // una "A" de frase («A scanf le falta…») es la preposición, no la variable
         if (m.length === 1 && (off === 0 || /[.:]\s$/.test(all.slice(Math.max(0, off - 2), off))) && /^\s[a-záéíóú]/.test(all.slice(off + 1, off + 3))) return m;
         return mapa[g];
@@ -7671,7 +7672,11 @@ self.postMessage({ type: 'ready' });`;
       $('recTxt').textContent = '«' + recibido.name + '» (' + lineas + (lineas === 1 ? ' línea' : ' líneas') + (recibido.tests ? ', con ' + recibido.tests.length + (recibido.tests.length === 1 ? ' prueba' : ' pruebas') : '') + '). Revisa que lo esperabas antes de abrirlo.';
       $('recPrev').textContent = recibido.code.split('\n').slice(0, 15).join('\n') + (lineas > 15 ? '\n…' : '');
       $('dRecibido').showModal(); enlacePend = location.pathname + location.search + '#p=' + m[1];
-    } catch (e) { toast('El enlace del programa no se pudo leer. Pide que te lo manden de nuevo.'); }
+    } catch (e) {
+      // un navegador viejo (Firefox 112, Edge 102, Safari 16.3 o anteriores) no sabe descomprimir: pedir el enlace otra vez no lo arregla
+      let puede = m[1][0] === 'r'; try { puede = puede || !!new DecompressionStream('deflate-raw'); } catch (e2) { /* no puede */ }
+      toast(puede ? 'El enlace del programa no se pudo leer. Pide que te lo manden de nuevo.' : 'Este navegador es viejo y no puede abrir el enlace. Actualízalo o ábrelo en otro navegador.');
+    }
   }
   $('dRecibido').addEventListener('close', () => { enlacePend = ''; });
   window.addEventListener('hashchange', recibirEnlace);   // el enlace pegado en una pestaña que ya tiene el editor solo cambia lo que va después del #
@@ -8011,7 +8016,7 @@ window.KB_DATA={"errores":[{"id":"ARR-001","categoria":"arreglos y textos","nomb
    Vacío = el botón abre el redactor sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: '86acb8993255' };
+  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: '195feb868ba7' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);

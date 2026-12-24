@@ -49,6 +49,9 @@ for (const [q, id, pos] of CONSULTAS) {
   }
   KB.cargar(datos);
 }
+t('ningún módulo usa (?<!…) ni (?<=…): Safari 15, que el editor admite, no las entiende', () => {
+  for (const f of fs.readdirSync(path.join(ROOT, 'src')).filter((x) => /\.js$/.test(x))) ok(!/\(\?<[=!]/.test(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').replace(/\/\/.*$|\/\*[^]*?\*\//gm, '')), f);
+});
 t('buscar: forma de cada resultado', () => {
   const r = KB.buscar('scanf', { max: 3 })[0];
   eq(Object.keys(r).sort(), ['entrada', 'id', 'puntaje', 'resumen', 'tipo', 'titulo']);

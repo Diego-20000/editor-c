@@ -717,11 +717,12 @@
       if (u && v && u !== v && /^[A-Za-z_]\w*$/.test(u) && /^[A-Za-z_]\w*$/.test(v)) mapa[v] = u;
     });
     const claves = Object.keys(mapa);
-    const re = claves.length ? new RegExp('(?<![\\p{L}\\d_])(' + claves.map((k) => k.replace(/[^\w]/g, '\\$&')).join('|') + ')(?![\\p{L}\\d_])', 'gu') : null;
+    const re = claves.length ? new RegExp('(' + claves.map((k) => k.replace(/[^\w]/g, '\\$&')).join('|') + ')(?![\\p{L}\\d_])', 'gu') : null;
     return (t) => {
       if (typeof t !== 'string') return '';
       t = t.replace(/^L[ií]nea \d+:\s*/, '');
       if (re) t = t.replace(re, (m, g, off, all) => {
+        if (/[\p{L}\d_]$/u.test(all.slice(0, off))) return m;   // es el final de otra palabra; (?<!…) no existe en Safari 15 y rompía el panel
         // una "A" de frase («A scanf le falta…») es la preposición, no la variable
         if (m.length === 1 && (off === 0 || /[.:]\s$/.test(all.slice(Math.max(0, off - 2), off))) && /^\s[a-záéíóú]/.test(all.slice(off + 1, off + 3))) return m;
         return mapa[g];
@@ -2621,7 +2622,11 @@ self.postMessage({ type: 'ready' });`;
       $('recTxt').textContent = '«' + recibido.name + '» (' + lineas + (lineas === 1 ? ' línea' : ' líneas') + (recibido.tests ? ', con ' + recibido.tests.length + (recibido.tests.length === 1 ? ' prueba' : ' pruebas') : '') + '). Revisa que lo esperabas antes de abrirlo.';
       $('recPrev').textContent = recibido.code.split('\n').slice(0, 15).join('\n') + (lineas > 15 ? '\n…' : '');
       $('dRecibido').showModal(); enlacePend = location.pathname + location.search + '#p=' + m[1];
-    } catch (e) { toast('El enlace del programa no se pudo leer. Pide que te lo manden de nuevo.'); }
+    } catch (e) {
+      // un navegador viejo (Firefox 112, Edge 102, Safari 16.3 o anteriores) no sabe descomprimir: pedir el enlace otra vez no lo arregla
+      let puede = m[1][0] === 'r'; try { puede = puede || !!new DecompressionStream('deflate-raw'); } catch (e2) { /* no puede */ }
+      toast(puede ? 'El enlace del programa no se pudo leer. Pide que te lo manden de nuevo.' : 'Este navegador es viejo y no puede abrir el enlace. Actualízalo o ábrelo en otro navegador.');
+    }
   }
   $('dRecibido').addEventListener('close', () => { enlacePend = ''; });
   window.addEventListener('hashchange', recibirEnlace);   // el enlace pegado en una pestaña que ya tiene el editor solo cambia lo que va después del #
