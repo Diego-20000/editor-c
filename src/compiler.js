@@ -2981,7 +2981,7 @@
     [/no está declarada/, 'no-declarada'], [/ya fue declarada/, 'redeclarada'], [/antes de darle un valor/, 'sin-inicializar'],
     [/es const/, 'const-modificada'], [/asignación '='/, 'asignacion-en-condicion'], [/división es entre dos enteros/, 'division-entera'], [/división por cero/, 'division-cero'],
     [/falta #include|biblioteca <|conio\.h|#include|#define|directiva|#error|macro/, 'preprocesador'], [/char arrays|textos/, 'texto-no-soportado'], [/todavía no está soportado|todavía no están soportados/, 'no-soportado'], [/sin ejecutar 'return'/, 'sin-return'], [/prototipo/, 'prototipo'], [/antes de estar definida/, 'sin-prototipo'],
-    [/termina en ';'/, 'cuerpo-vacio'], [/esta instrucción (compara|no hace nada)/, 'sin-efecto'], [/declarada afuera de estas llaves/, 'variable-tapada'], [/se aleja del límite/, 'bucle-infinito'], [/'break'|'continue'/, 'break-fuera'], [/switch|'case'|'default'|un case |escribe default/, 'switch'],
+    [/termina en ';'/, 'cuerpo-vacio'], [/esta instrucción (compara|no hace nada)/, 'sin-efecto'], [/declarada afuera de estas llaves/, 'variable-tapada'], [/se aleja del límite/, 'bucle-infinito'], [/nunca se ejecuta/, 'otro'], [/'break'|'continue'/, 'break-fuera'], [/switch|'case'|'default'|un case |escribe default/, 'switch'],
     [/siempre es verdadero/, 'condicion-constante'], [/arreglo|índice/, 'arreglo'], [/función|argumento/, 'funcion'],
     [/falta el operador|se escribe junto|menor o igual|no la palabra|hay un '.' de más|en C se escribe '|el tipo va entre paréntesis/, 'sintaxis'], [/se esperaba|falta una expresión|carácter no válido|carácter invisible|no es un tipo|no existe en C|no se escribe|no se entiende|símbolo|número .* no es válido|literal/, 'sintaxis'],
     [/matriz|corchete/, 'arreglo']
