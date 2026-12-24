@@ -1994,7 +1994,11 @@
       const pend = [];
       rest.forEach((a, k) => {
         const cat = this.charArr(a);
-        if (cat) { vals.push('$.tostr(' + cat.c + ')'); return; }
+        if (cat) {
+          const c = slots[k] ? slots[k].conv : '';
+          if (c && 'diuxXofFeEgGc'.indexOf(c) >= 0) this.warn("printf: '%" + c + "' " + (c === 'c' ? 'muestra un solo carácter' : 'espera un número') + ', pero ' + this.describe(a, k) + " es un texto (un arreglo de char): usa '%s'", n.line);
+          vals.push('$.tostr(' + cat.c + ')'); return;
+        }
         this.printfArgNode = a; this.printfArgConv = slots[k] ? slots[k].conv : null;
         const r = this.expr(a);
         this.printfArgNode = null; this.printfArgConv = null;
