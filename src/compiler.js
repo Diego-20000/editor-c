@@ -188,9 +188,10 @@
               defines.set(m2[1], { params, body: tokenize(mp[2], line, false, includes, defines) });
             } else {
               if (/;\s*$/.test(m2[2])) includes.avisos.push({ line, kb: 'PRE-019', msg: "el #define de " + m2[1] + " termina en ';': ese ';' se copia en cada uso y suele causar errores raros. Sácalo" });
+              if (/^\s*-?\d+,\d+\s*$/.test(m2[2])) includes.avisos.push({ line, msg: 'el #define de ' + m2[1] + ' tiene una coma: si es un número con decimales, se escribe con punto (' + m2[2].trim().replace(',', '.') + ')' });
               defines.set(m2[1], tokenize(m2[2], line, false, includes, defines));
             }
-          } else includes.avisos.push({ line, kb: /^include$/i.test(dir) ? 'PRE-016' : /^(inlcude|incldue|inculde|includ|includes|iclude|defin|deifne|defne|dfine)$/.test(dir) ? undefined : 'SIN-059', msg: "'#" + dir + "' no es una directiva de C" + (/^(inlcude|incldue|inculde|includ|includes|iclude)$/.test(dir) ? ': ¿quisiste escribir #include?' : (/^(defin|deifne|defne|dfine)$/.test(dir) ? ': ¿quisiste escribir #define?' : ' (los comentarios en C empiezan con // o /* */)')) });
+          } else includes.avisos.push({ line, kb: /^include$/i.test(dir) ? 'PRE-016' : /^(inlcude|incldue|inculde|includ|includes|iclude|defin|deifne|defne|dfine)$/.test(dir) ? undefined : 'SIN-059', msg: "'#" + dir + "' no es una directiva de C" + (/^(inlcude|incldue|inculde|includ|includes|iclude)$/.test(dir) ? ': ¿quisiste escribir #include?' : (/^(defin|deifne|defne|dfine)$/.test(dir) || /^define/i.test(dir) ? ': se escribe #define NOMBRE valor, en minúscula y con espacios' : ' (los comentarios en C empiezan con // o /* */)')) });
         }
         i = j; line += extra; continue;
       }
@@ -741,6 +742,7 @@
         if (t.v === '[') { this.next(); const i = this.expr(); this.expect(']', { k: 'dim' }); e = { k: 'idx', base: e, i, line: t.line }; }
         else if (t.v === '(') {
           if (e.k === 'call' && !this.t[this.p - 1].mac) throw new CErr('aquí sobra un paréntesis: una posición de una matriz se escribe con corchetes, M[i][j]', t.line);
+          if (e.par && !this.t[this.p - 1].mac && this.t[this.p - 2].line === t.line) throw new CErr("entre ')' y '(' falta el operador: para multiplicar se escribe el *, por ejemplo (A + 1) * (B + 2)", t.line);
           if (e.k !== 'id') throw new CErr('solo se pueden llamar funciones por su nombre' + (this.t[this.p - 1].mac ? ": ¿el #define tiene un espacio entre el nombre y el paréntesis?" : ''), t.line, this.t[this.p - 1].mac ? 'PRE-026' : undefined);
           this.next(); const args = []; this.inCall = (this.inCall || 0) + 1;
           if (!this.isOp(')')) { for (;;) { args.push(this.assign()); if (!this.accept(',')) break; } }
@@ -754,6 +756,10 @@
     }
     primary() {
       const t = this.next();
+      if (t.t === 'num' && !t.mac && !t.ch) { // 2A o 2(A + 1): en C la multiplicación siempre se escribe
+        const u = this.peek();
+        if (!u.mac && ((u.t === 'id' && u.s === t.en && !TYPE_KW.has(u.v) && !RESERVED.has(u.v)) || (u.t === 'op' && u.v === '(' && u.line === t.line))) throw new CErr("entre '" + (t.v) + "' y '" + u.v + "' falta el operador: para multiplicar se escribe el *, por ejemplo 2 * A", t.line);
+      }
       if (t.t === 'num') return { k: 'num', v: t.v, kind: t.kind, big: t.big, line: t.line, ch: t.ch, mac: t.mac };
       if (t.t === 'str') {
         let s = t.v;
@@ -761,6 +767,11 @@
         return { k: 'str', v: s, line: t.line };
       }
       if (t.t === 'id') {
+        const cv = TYPE_KW.has(t.v) && ['int', 'float', 'double', 'char', 'long'].includes(t.v) ? this.t[this.p - 2] : null, c1 = this.peek(), c2 = this.peek(1);
+        if (cv && !t.mac && cv.t === 'op' && (c1.v === '(' && c1.t === 'op' || ((c1.t === 'id' && !TYPE_KW.has(c1.v)) || c1.t === 'num') && (c2.t === 'op' && ['+', '-', '*', '/', '%'].includes(c2.v) || ['=', '+', '-', '*', '/'].includes(cv.v)))) {
+          const x = c1.v === '(' ? (c2.t === 'id' ? c2.v : 'A') : c1.v;
+          throw new CErr('para convertir un valor, el tipo va entre paréntesis: (' + t.v + ')' + x + ', no ' + t.v + (c1.v === '(' ? '(' + x + ')' : ' ' + x), t.line);
+        }
         if (TYPE_KW.has(t.v)) throw new CErr(this.inCall ? "en la llamada se escribe solo el valor, sin el tipo ('" + t.v + "' sobra)" : "no se esperaba el tipo '" + t.v + "' aquí (¿falta un ';' antes?)", t.line, this.inCall ? 'FUN-036' : undefined);
         if (RESERVED.has(t.v)) throw new CErr("no se esperaba '" + t.v + "' aquí", t.line);
         return { k: 'id', name: t.v, line: t.line };
@@ -2358,6 +2369,7 @@
         case 'assign': this.reglaAsig(n, st, par); break;
         case 'decl': for (const v of n.vars) if (v.init && v.init.k !== 'list') this.reglaInit(v.name, v.init, v.line, n.type, v.dims.length > 0 || v.ptr); break;
         case 'call': this.reglaCall(n, st); break;
+        case 'return': if (n.e && this.fi && this.fi.f && this.decimal(this.fi.f.ret)) { const d = this.buscarDiv(n.e); if (d && d !== n.e) this.avisoDiv(d, n.line); } break;
         case 'cast': this.reglaCast(n); break;
         case 'comma': if (st.cond && par && (par.k === 'if' || par.k === 'while' || par.k === 'do') && par.c === n && this.sinEfectos(n.l)) this.w('OPE-026', 'la coma descarta la primera condición y el ' + (par.k === 'if' ? 'if' : par.k) + ' solo mira la segunda (' + txt(n.r) + '). Para pedir las dos usa &&.', n.line); else this.reglaComa(n, par); break;
         default:
@@ -2376,7 +2388,10 @@
       }
     }
     reglaCall(n, st) {
-      if (n.name === 'printf') this.reglaPrintf(n, st);
+      if (n.name === 'printf') {
+        this.reglaPrintf(n, st);
+        for (const a of n.args.slice(1)) { const d = this.decimal(this.tipo(a)) ? this.buscarDiv(a) : null; if (d) this.avisoDiv(d, n.line); }
+      }
     }
     pares(call) { // [{ sp, a }]: cada argumento de printf con su especificación
       if (!call.args.length || call.args[0].k !== 'str') return [];
@@ -2468,7 +2483,7 @@
     avisoDiv(d, line) {
       const a = d.l, b = d.r; const ent = txt(d);
       let kb, msg;
-      if (esLit(a) && esLit(b)) { kb = numVal(a) === 1 ? 'TIP-006' : 'TIP-004'; msg = ent + ' son dos enteros y da ' + Math.trunc(numVal(a) / numVal(b)) + ', no ' + numVal(a) / numVal(b) + '. La división se trunca antes de seguir con la cuenta.'; }
+      if (esLit(a) && esLit(b)) { kb = numVal(a) === 1 ? 'TIP-006' : 'TIP-004'; msg = ent + ' son dos enteros y da ' + Math.trunc(numVal(a) / numVal(b)) + ', no ' + Number((numVal(a) / numVal(b)).toFixed(4)) + '. La división se trunca antes de seguir con la cuenta.'; }
       else if (numVal(a) === 1) { kb = 'TIP-007'; msg = ent + ' es una división entera: da 1 solo cuando ' + txt(b) + ' vale 1 y 0 con los demás.'; }
       else { kb = 'TIP-005'; msg = ent + ' divide dos enteros y la división se trunca antes de seguir con la cuenta (por ejemplo 3 / 4 da 0).'; }
       this.w(kb, msg, line, kb === 'TIP-005' ? 'LOG-052' : undefined);
@@ -2942,7 +2957,7 @@
     [/falta #include|biblioteca <|conio\.h|#include|#define|directiva|#error|macro/, 'preprocesador'], [/char arrays|textos/, 'texto-no-soportado'], [/todavía no está soportado|todavía no están soportados/, 'no-soportado'], [/sin ejecutar 'return'/, 'sin-return'], [/prototipo/, 'prototipo'], [/antes de estar definida/, 'sin-prototipo'],
     [/termina en ';'/, 'cuerpo-vacio'], [/esta instrucción (compara|no hace nada)/, 'sin-efecto'], [/'break'|'continue'/, 'break-fuera'], [/switch|'case'|'default'/, 'switch'],
     [/siempre es verdadero/, 'condicion-constante'], [/arreglo|índice/, 'arreglo'], [/función|argumento/, 'funcion'],
-    [/se esperaba|falta una expresión|carácter no válido|carácter invisible|no es un tipo|no existe en C|no se escribe|no se entiende|símbolo|número .* no es válido|literal/, 'sintaxis'],
+    [/falta el operador|el tipo va entre paréntesis/, 'sintaxis'], [/se esperaba|falta una expresión|carácter no válido|carácter invisible|no es un tipo|no existe en C|no se escribe|no se entiende|símbolo|número .* no es válido|literal/, 'sintaxis'],
     [/matriz|corchete/, 'arreglo']
   ];
   function conCodigo(arr, pref) { return arr.map((d) => { let code = pref + 'otro'; if (d.kb && own(KB_CODIGO, d.kb)) code = pref + KB_CODIGO[d.kb]; else for (const [re, c] of CODIGOS) if (re.test(d.msg)) { code = pref + c; break; } return Object.assign({ code }, d); }); }
