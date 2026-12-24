@@ -1949,11 +1949,14 @@ self.postMessage({ type: 'ready' });`;
   }
   async function pruEjecutarTodas() {
     const T = pruTests(); if (!T.length) return false;
-    flushSave(); const src = ta.value, items = [];
+    flushSave(); const src = ta.value, items = [], prog = cur;
     $('pruRun').disabled = true; $('pruShot').disabled = true; $('pruEstado').textContent = 'Ejecutando…';
     for (let k = 0; k < T.length; k++) { $('pruEstado').textContent = 'Ejecutando ' + (k + 1) + ' de ' + T.length + '…'; items.push(await correrCaso(src, T[k].i)); }
     pruRes = { code: src, items };
-    $('pruEstado').textContent = pruResumen();
+    const ej = ejDe(prog), propias = T.map((p, i) => (p.ej ? pruVeredicto(p, items[i]) : null)).filter(Boolean);
+    const listo = !!ej && propias.length >= ej.p.length && propias.every((v) => v.ok);
+    if (listo) { const h = ejResueltos(); if (!h[ej.t]) { h[ej.t] = 1; store.set('ejok', JSON.stringify(h)); } }
+    $('pruEstado').textContent = pruResumen() + (listo ? ' ¡' + ej.t + ' resuelto!' : '');
     pruRender(); return true;
   }
 
@@ -2279,6 +2282,8 @@ self.postMessage({ type: 'ready' });`;
   /* ---------- ejercicios del libro: enunciado en un comentario y sus pruebas cargadas (src/ejercicios.js) ---------- */
   const dEjer = $('dEjer');
   let ejTema = 'Todos';
+  // ejercicios que alguna vez pasaron todas sus pruebas: { 'Problema 1': 1 }
+  function ejResueltos() { const g = store.json('ejok', {}), h = {}; if (g && typeof g === 'object' && !Array.isArray(g)) EJERCICIOS.forEach((e) => { if (Object.prototype.hasOwnProperty.call(g, e.t) && g[e.t]) h[e.t] = 1; }); return h; }
   // a qué ejercicio pertenece un programa: el que tiene más pruebas en común (el nombre lo puede cambiar el alumno)
   function ejDe(p) {
     const T = ((p && p.tests) || []).filter((t) => t.ej); let mejor = null, max = 0;
@@ -2309,11 +2314,15 @@ self.postMessage({ type: 'ready' });`;
     });
     const lista = $('ejList'); lista.textContent = ''; lista.scrollTop = 0;
     let sub = '';
+    const hechos = ejResueltos(), empezados = new Set(progs.filter((p) => !/\{\s*\}\s*$/.test(p === cur ? ta.value : p.code)).map(ejDe).filter(Boolean)), n = Object.keys(hechos).length;
+    $('ejAvance').textContent = n ? 'Resueltos: ' + n + ' de ' + EJERCICIOS.length + '.' : ''; $('ejAvance').hidden = !n;
     EJERCICIOS.forEach((e, i) => {
       if (ejTema !== 'Todos' && ejTema !== e.g) return;
       if (e.s !== sub) { sub = e.s; const h = document.createElement('h3'); h.textContent = sub; lista.appendChild(h); }
       const b = document.createElement('button'); b.type = 'button'; b.className = 'exrow';
-      const a = document.createElement('b'); a.textContent = e.t + ' · ' + e.d;
+      const a = document.createElement('b'); a.textContent = e.t + ' · ' + e.d; b.dataset.ej = e.t;
+      const est = hechos[e.t] ? '✓ Resuelto' : empezados.has(e) ? 'Empezado' : '';
+      if (est) { const c = document.createElement('i'); c.className = 'ejst' + (hechos[e.t] ? ' ok' : ''); c.textContent = est; a.appendChild(document.createTextNode(' ')); a.appendChild(c); }
       const s = document.createElement('span'); s.textContent = e.q.replace(/\s+/g, ' ');
       b.appendChild(a); b.appendChild(s); b.addEventListener('click', () => abrirEjercicio(i)); lista.appendChild(b);
     });
@@ -2330,7 +2339,11 @@ self.postMessage({ type: 'ready' });`;
     else { const p = newProgram(ej.t, code, ''); p.tests = tests; persist(); }
     toast('Cuando el programa esté listo: «Pruebas» → «Ejecutar todas».');
   }
-  $('ejBtn').addEventListener('click', () => { $('more').open = matchMedia('(min-width: 1100px)').matches; pintarEjercicios(); dEjer.showModal(); });
+  $('ejBtn').addEventListener('click', () => { $('more').open = matchMedia('(min-width: 1100px)').matches; pintarEjercicios(); dEjer.showModal();
+    // la lista se abre en el ejercicio en el que se está trabajando, no siempre desde el primero
+    const e = ejDe(cur), f = e && [...$('ejList').querySelectorAll('.exrow')].find((x) => x.dataset.ej === e.t);
+    if (f) { f.setAttribute('aria-current', 'true'); $('ejList').scrollTop = Math.max(0, f.offsetTop - $('ejList').offsetTop - 60); }
+  });
 
   /* ---------- lista de programas ---------- */
   const dProgs = $('dProgs');
