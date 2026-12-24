@@ -583,7 +583,7 @@
   "nivel": "aviso",
   "verificado_gcc13": true,
   "detectado_editor": true,
-  "mensaje_editor_actual": "'A' es un arreglo: usa A[i] para acceder a una posición",
+  "mensaje_editor_actual": "dos arreglos no se comparan con '==': se compara posición por posición",
   "codigo_editor_actual": "E-arreglo",
   "verificado_editor_corrige": true
  },
@@ -1003,7 +1003,7 @@
   "nivel": "aviso",
   "verificado_gcc13": true,
   "detectado_editor": true,
-  "mensaje_editor_actual": "'T' es un arreglo: usa T[i] para acceder a una posición",
+  "mensaje_editor_actual": "un arreglo de char no se compara con '==': para comparar un texto con otro está strcmp",
   "codigo_editor_actual": "E-arreglo",
   "verificado_editor_corrige": true
  },

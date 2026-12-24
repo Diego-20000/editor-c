@@ -810,7 +810,7 @@
   };
   const FUNC_KB = {
     print: ['SIN-020', "la función 'print' no existe en C: para mostrar datos se usa printf"], Printf: ['PRF-023', "'Printf' no existe: en C todo se escribe en minúscula, la función es printf"], Scanf: ['SCN-027', "'Scanf' no existe: la función se escribe scanf, todo en minúscula"],
-    scanf_s: ['POR-023', "scanf_s es una función de Visual Studio y no existe en gcc (ni en Programiz ni en OnlineGDB). Usa scanf"], strrev: ['PRE-048', "strrev no existe en gcc (es de Windows)"], itoa: ['PRE-047', "itoa no es del estándar de C y no existe en gcc"],
+    scanf_s: ['POR-023', "scanf_s es una función de Visual Studio y no existe en gcc (ni en Programiz ni en OnlineGDB). Usa scanf"], strrev: ['PRE-048', "strrev no existe en gcc (es de Windows)"], strlwr: ['', "la función 'strlwr' no está declarada: es de Windows y no existe en gcc. Se recorre el texto con un for y tolower"], strupr: ['', "la función 'strupr' no está declarada: es de Windows y no existe en gcc. Se recorre el texto con un for y toupper"], stricmp: ['', "la función 'stricmp' no está declarada: es de Windows y no existe en gcc"], strcmpi: ['', "la función 'strcmpi' no está declarada: es de Windows y no existe en gcc"], itoa: ['PRE-047', "itoa no es del estándar de C y no existe en gcc"],
     clrscr: ['POR-004', "clrscr() es de Windows (conio.h) y no existe en Programiz ni en OnlineGDB"], Sleep: ['POR-017', "Sleep() es de Windows (windows.h) y no existe en Programiz ni en OnlineGDB"], delay: ['POR-019', "delay() es de Turbo C / DOS (dos.h) y no existe en Programiz ni en OnlineGDB"],
     sscanf: ['NOS-015', 'sscanf (leer datos desde un texto) todavía no está soportada en este editor. Lee el número directamente con scanf'],
     fopen: ['NOS-010', 'el manejo de archivos (fopen, fclose, fscanf) todavía no está soportado en este editor'], fclose: ['NOS-010', 'el manejo de archivos (fopen, fclose, fscanf) todavía no está soportado en este editor'], fscanf: ['NOS-010', 'el manejo de archivos (fopen, fclose, fscanf) todavía no está soportado en este editor']
@@ -1682,6 +1682,12 @@
       if ((op === '==' || op === '!=') && ((ln.k === 'call' && (ln.name === 'strcmp' || ln.name === 'strncmp') && (numVal(rn) === 1 || numVal(rn) === -1)) || (rn.k === 'call' && (rn.name === 'strcmp' || rn.name === 'strncmp') && (numVal(ln) === 1 || numVal(ln) === -1)))) this.warn('strcmp no devuelve 1 ni -1: devuelve cualquier número positivo o negativo según las letras. Se compara con 0, o con > 0 y < 0', line, 'ARR-038');
       const esArr = (x) => { const i = x.k === 'id' ? this.lookup(x.name) : null; return !!(i && i.array); };
       if ((op === '==' || op === '!=') && ((esArr(ln) && (esArr(rn) || rn.k === 'str')) || (esArr(rn) && ln.k === 'str'))) this.cmpArr = (rn.k === 'str' || ln.k === 'str') ? 'str' : 'arr';
+      // comparar dos textos (o dos arreglos) con == es un solo error, y lo que falta saber es con qué se comparan
+      if (['==', '!=', '<', '>', '<=', '>='].indexOf(op) >= 0) {
+        const tx = (e) => e.k === 'str' || !!this.charArr(e);
+        if (tx(ln) && tx(rn)) { this.cmpArr = null; this.err("un arreglo de char no se compara con '" + op + "': para comparar un texto con otro está strcmp", line, 'ARR-036'); return { c: '0', t: 'int' }; }
+        if (this.cmpArr === 'arr') { this.cmpArr = null; this.err("dos arreglos no se comparan con '" + op + "': se compara posición por posición", line, 'ARR-021'); return { c: '0', t: 'int' }; }
+      }
       const a = this.expr(ln), b = this.expr(rn);
       this.cmpArr = null;
       if (a.t === 'str' || b.t === 'str' || a.t === 'void' || b.t === 'void') {
@@ -1919,7 +1925,7 @@
         else if (sg && sg.toLowerCase() === name.toLowerCase() && this.funcs.has(sg)) { kb = 'FUN-045'; msg = "la función '" + name + "' no está declarada: C distingue mayúsculas de minúsculas, la función se llama '" + sg + "'"; }
         const kFn = 'fn|' + name; if (!this.undeclared.has(kFn)) { this.undeclared.add(kFn);
         this.err(msg || "la función '" + name + "' no está declarada" + (sg ? ". ¿Quisiste decir '" + sg + "'? (en C todo va en minúscula y se escribe igual)" : ''), n.line, kb); }
-        if (!own(FUNC_KB, name)) args.forEach((a) => { if (a.k !== 'str') this.expr(a); }); return { c: '0', t: 'int' };
+        if (!own(FUNC_KB, name)) args.forEach((a) => { const i = a.k === 'id' ? this.lookup(a.name) : null; if (a.k !== 'str' && !(i && i.array)) this.expr(a); }); return { c: '0', t: 'int' };
       }
       if (f.node && !f.hasProto && f.node.line > n.line) this.err("'" + name + "' se usa antes de estar definida: falta el prototipo arriba de main (por ejemplo: " + TNAME[f.ret] + ' ' + name + '(' + (f.params.map((p) => TNAME[p.type]).join(', ') || 'void') + ');)', n.line, 'FUN-001');
       if (args.length !== f.params.length && !(f.unspec && !f.node)) {
