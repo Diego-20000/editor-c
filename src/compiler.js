@@ -373,8 +373,8 @@
       const r = (v === ';' ? this.kbPuntoComa(cx, t, pv) : this.kbEsperaba(v, t, pv, cx)) || {};
       if (v === ';') {
         const msg = r.msg || "falta un ';' al final de esta línea (antes de " + found + ')';
-        // recuperación: un ';' que falta al final de una línea se anota y se sigue leyendo como si estuviera, así los demás errores del programa (variables sin declarar, etc.) salen todos juntos, como en gcc
-        if (t.line > this.prevLine() && t.t !== 'eof' && (!this.soft || this.soft.length < 20)) { (this.soft = this.soft || []).push({ line, msg, kb: r.kb }); return pv; }
+        // recuperación: un ';' que falta al final de una línea, o antes de la llave que cierra en el mismo renglón ({ printf("A") }), se anota y se sigue leyendo como si estuviera, así los demás errores del programa (variables sin declarar, etc.) salen todos juntos, como en gcc
+        if ((t.line > this.prevLine() || (t.t === 'op' && t.v === '}' && !(cx && /^for/.test(cx.k)))) && t.t !== 'eof' && (!this.soft || this.soft.length < 20)) { (this.soft = this.soft || []).push({ line, msg, kb: r.kb }); return pv; }
         throw new CErr(msg, line, r.kb);
       }
       throw new CErr(r.msg || "se esperaba '" + v + "' pero se encontró " + found, line, r.kb);
@@ -2957,11 +2957,11 @@
   function compile(src, opts) {
     const includes = [], defines = new Map();
     includes.avisos = [];
-    let toks, toksRef = null;
+    let toks, toksRef = null, parser = null;
     try {
       toks = tokenize(src, 1, true, includes, defines);
       toks = expandDefines(toks, defines);
-      const items = new Parser(toks).program();
+      parser = new Parser(toks); const items = parser.program();
       toksRef = toks;
       const g = new Gen(items, Object.assign({}, opts, { includes, defines }));
       const js = g.run();
@@ -2973,7 +2973,11 @@
       if (g.errors.length) { const el = new Set(g.errors.map((e) => e.line)); g.warnings = g.warnings.filter((w) => !el.has(w.line)); return { js: null, errors: conCodigo(g.errors, 'E-'), warnings: conCodigo(g.warnings, 'W-') }; }
       return { js, errors: [], warnings: conCodigo(g.warnings, 'W-') };
     } catch (e) {
-      if (e instanceof CErr) { const d = { line: e.cline, msg: e.message }; if (e.kb) { d.kb = e.kb; const a = gem(e.kb, e.kbAlt); if (a) d.kbAlt = a; } refinaNOS(d, toks); return { js: null, errors: conCodigo([d], 'E-'), warnings: [] }; }
+      if (e instanceof CErr) { const d = { line: e.cline, msg: e.message }; if (e.kb) { d.kb = e.kb; const a = gem(e.kb, e.kbAlt); if (a) d.kbAlt = a; } refinaNOS(d, toks);
+        // los ';' que ya se habían anotado más arriba no se pierden: son lo primero que hay que arreglar
+        const antes = ((parser && parser.soft) || []).filter((x) => x.line < d.line).map((x) => Object.assign({ line: x.line, msg: x.msg }, x.kb ? { kb: x.kb } : {}));
+        return { js: null, errors: conCodigo(antes.concat([d]), 'E-'), warnings: [] };
+      }
       throw e;
     }
   }
