@@ -369,6 +369,9 @@
       const t = this.peek(), pv = this.t[this.p - 1] || t;
       const line = (v === ';' || v === ')' || v === ']' || v === ':') && t.line > this.prevLine() ? this.prevLine() : t.line;
       const found = t.t === 'eof' ? 'el final del archivo' : "'" + t.v + "'";
+      const sg = this.peek(1);
+      if (t.t === 'op' && t.v === '!' && sg.t === 'op' && sg.v === '=' && t.line === sg.line) throw new CErr("'!=' se escribe junto, sin espacio en el medio", t.line);
+      if (t.t === 'id' && /^[yo]$/i.test(t.v) && (v === ')' || v === ';') && (sg.t === 'id' || sg.t === 'num' || sg.v === '(' || sg.v === '!') && this.t[this.p - 1].v !== '}' && t.line === this.t[this.p - 1].line) throw new CErr("para unir dos condiciones se usa '" + (/y/i.test(t.v) ? '&&' : '||') + "', no la palabra '" + t.v + "'", t.line);
       if (t.t === 'id' && (t.v === 'and' || t.v === 'or' || t.v === 'not')) throw new CErr("en C la \"y\" lógica es '&&', la \"o\" es '||' y el \"no\" es '!' (no se escribe '" + t.v + "')", t.line, 'OPE-039');
       if (v === ';' && t.t === 'id' && (t.v === 'then' || t.v === 'endif' || t.v === 'end')) throw new CErr("'" + t.v + "' no existe en C: el cuerpo del if va entre llaves { }", t.line, t.v === 'then' ? 'SIN-015' : undefined);
       const r = (v === ';' ? this.kbPuntoComa(cx, t, pv) : this.kbEsperaba(v, t, pv, cx)) || {};
@@ -718,6 +721,8 @@
       if (t.t === 'op') {
         if (t.v === '++' || t.v === '--') { this.next(); return { k: 'incdec', op: t.v, prefix: true, e: this.unary(), line: t.line }; }
         if (t.v === '-' || t.v === '+' || t.v === '!' || t.v === '~') { this.next(); return { k: 'un', op: t.v, e: this.unary(), line: t.line }; }
+        if (t.v === '&' && this.t[this.p - 1].v === '&' && this.t[this.p - 1].line === t.line && !t.mac) throw new CErr("'&&' se escribe junto, sin espacio en el medio", t.line);
+        if (t.v === '&' && this.t[this.p - 1].v === '&&' && this.t[this.p - 1].line === t.line && !t.mac) throw new CErr("hay un '&' de más: la \"y\" lógica se escribe con dos, '&&'", t.line);
         if (t.v === '&') { this.next(); return { k: 'addr', e: this.unary(), line: t.line }; }
         if (t.v === '*') { const pv = this.t[this.p - 1]; if (pv && pv.t === 'op' && pv.v === '*') throw new CErr("en C no existe '**' (potencia): usa pow(base, exponente) de <math.h>", t.line, 'OPE-032'); const mp = pv && pv.mac && pv.v === ';' ? pv.mac : null; if (mp || t.emptyMac) throw new CErr(mp ? "el ';' del #define de '" + mp + "' se copia en cada uso y deja una instrucción suelta: sácalo del #define" : "'" + t.emptyMac + "' está definida sin valor (#define " + t.emptyMac + ") y al usarla queda una cuenta incompleta", t.line, mp ? 'PRE-019' : 'PRE-021'); throw new CErr('los punteros todavía no están soportados en este editor', t.line); }
         if (t.v === '(' && this.isTypeStart(1)) {
@@ -782,9 +787,14 @@
       const ant = this.t[this.p - 2];
       if (t.t === 'op' && t.v === '>' && ant && ant.t === 'op' && ant.v === '<') throw new CErr("en C \"distinto\" se escribe '!=' (no '<>')", line, 'CTL-039');
       if (t.t === 'op' && t.v === '>' && ant && ant.t === 'op' && ant.v === '=') throw new CErr("\"mayor o igual\" se escribe '>=' (no '=>')", line, 'CTL-038');
-      if (t.t === 'op' && t.v === '=' && ant && ant.t === 'op' && ant.v === '<') throw new CErr("\"menor o igual\" se escribe '<=' (no '=<')", line);
+      if (t.t === 'op' && t.v === '=' && ant && ant.t === 'op' && ant.v === '<') throw new CErr("\"menor o igual\" se escribe '<=', con los dos signos juntos", line);
       const pv = this.t[this.p - 2];
       let kb, msg;
+      const par2 = t.t === 'op' && ant && ant.t === 'op' && ant.line === t.line && !t.mac && !ant.mac ? ant.v + t.v : '';
+      if (par2 === '=<') throw new CErr("\"menor o igual\" se escribe '<=' (no '=<')", line);
+      if (par2 === '===' || par2 === '!==') throw new CErr("en C se escribe '" + par2.slice(0, 2) + "' (no '" + par2 + "')", line);
+      if (par2 === '|||') throw new CErr("hay un '|' de más: la \"o\" lógica se escribe con dos, '||'", line);
+      if (['>=', '==', '+=', '-=', '*=', '/=', '%=', '||'].includes(par2) && this.peek().t !== 'eof') throw new CErr("'" + par2 + "' se escribe junto, sin espacio en el medio", line);
       if (t.emptyMac) { kb = 'PRE-021'; msg = "'" + t.emptyMac + "' está definida sin valor (#define " + t.emptyMac + ") y al usarla queda una cuenta incompleta"; }
       else if (t.t === 'op' && t.v === '=' && t.mac) { kb = 'PRE-020'; msg = "el #define de '" + t.mac + "' no lleva '=': es #define " + t.mac + ' valor'; }
       else if (t.t === 'op' && t.v === ')' && pv && pv.v === ',') { kb = 'SIN-031'; msg = 'hay una coma antes del paréntesis de cierre y después no hay ningún dato'; }
@@ -1695,7 +1705,9 @@
       }
       const REL = ['<', '>', '<=', '>=', '==', '!='];
       const esRel = (x) => x && x.k === 'bin' && REL.indexOf(x.op) >= 0;
-      if ((op === '&' || op === '|') && (esRel(ln) || esRel(rn))) this.warn("usaste '" + op + "' (operación de bits); para " + (op === '&' ? '"y"' : '"o"') + " lógico se escribe '" + op + op + "'", line, 'OPE-005');
+      const bitsRel = (op === '&' || op === '|') && esRel(rn) && !rn.par && !esRel(ln) && ln.k === 'id' && rn.l.k === 'num'; // A & 1 == 0
+      if (bitsRel) this.warn("'" + rn.op + "' se calcula antes que '" + op + "': para comparar el resultado de la operación de bits van paréntesis, por ejemplo (" + ln.name + ' ' + op + ' ' + rn.l.v + ') ' + rn.op + ' 0', line, 'OPE-005');
+      else if ((op === '&' || op === '|') && (esRel(ln) || esRel(rn))) this.warn("usaste '" + op + "' (operación de bits); para " + (op === '&' ? '"y"' : '"o"') + " lógico se escribe '" + op + op + "'", line, 'OPE-005');
       if (REL.indexOf(op) >= 0 && esRel(ln) && op !== '==' && op !== '!=') this.warn("a < b < c no comprueba un rango: C evalúa primero la comparación de la izquierda (da 0 o 1). Escríbelo con &&, por ejemplo: 0 < a && a < 3", line, 'CTL-034');
       if (op === '^') this.warn("en C, '^' no es potencia (es XOR de bits): 2 ^ 3 da 1. Para potencias usa pow(2, 3) de <math.h>", line, 'OPE-031');
       if ((op === '==' || op === '!=') && ((ln.k === 'call' && (ln.name === 'strcmp' || ln.name === 'strncmp') && (numVal(rn) === 1 || numVal(rn) === -1)) || (rn.k === 'call' && (rn.name === 'strcmp' || rn.name === 'strncmp') && (numVal(ln) === 1 || numVal(ln) === -1)))) this.warn('strcmp no devuelve 1 ni -1: devuelve cualquier número positivo o negativo según las letras. Se compara con 0, o con > 0 y < 0', line, 'ARR-038');
@@ -2523,7 +2535,7 @@
       // OPE-014 / OPE-015: negación sin paréntesis
       if (REL_OPS.indexOf(op) >= 0) {
         const neg = (x) => x.k === 'un' && x.op === '!' && !x.par && (x.e.k === 'id');
-        if ((neg(l) && !(r.k === 'un' && r.op === '!') && r.k !== 'num') || (neg(r) && !(l.k === 'un' && l.op === '!') && l.k !== 'num')) this.w('OPE-014', 'la negación se aplica solo a ' + (neg(l) ? l.e.name : r.e.name) + ', no a la comparación completa (' + txt(n) + '). Pon la comparación entre paréntesis o usa !=.', n.line);
+        if ((neg(l) && !(r.k === 'un' && r.op === '!') && (r.k !== 'num' || (op !== '==' && op !== '!='))) || (neg(r) && !(l.k === 'un' && l.op === '!') && l.k !== 'num')) this.w('OPE-014', 'la negación se aplica solo a ' + (neg(l) ? l.e.name : r.e.name) + ', no a la comparación completa (' + txt(n) + '). Pon la comparación entre paréntesis' + (op === '==' || op === '!=' ? ' o usa !=.' : ': !(' + txt(neg(l) ? l.e : l) + ' ' + op + ' ' + txt(neg(l) ? r : r.e) + ').'), n.line);
       }
       if (op === '%' && l.k === 'un' && l.op === '!' && !l.par && l.e.k === 'id') this.w('OPE-015', txt(n) + ' se calcula como (' + txt(l) + ') % ' + txt(r) + ', no como !(' + txt(l.e) + ' % ' + txt(r) + ').', n.line);
       // OPE-024: dividir un decimal por cero
@@ -2957,7 +2969,7 @@
     [/falta #include|biblioteca <|conio\.h|#include|#define|directiva|#error|macro/, 'preprocesador'], [/char arrays|textos/, 'texto-no-soportado'], [/todavía no está soportado|todavía no están soportados/, 'no-soportado'], [/sin ejecutar 'return'/, 'sin-return'], [/prototipo/, 'prototipo'], [/antes de estar definida/, 'sin-prototipo'],
     [/termina en ';'/, 'cuerpo-vacio'], [/esta instrucción (compara|no hace nada)/, 'sin-efecto'], [/'break'|'continue'/, 'break-fuera'], [/switch|'case'|'default'/, 'switch'],
     [/siempre es verdadero/, 'condicion-constante'], [/arreglo|índice/, 'arreglo'], [/función|argumento/, 'funcion'],
-    [/falta el operador|el tipo va entre paréntesis/, 'sintaxis'], [/se esperaba|falta una expresión|carácter no válido|carácter invisible|no es un tipo|no existe en C|no se escribe|no se entiende|símbolo|número .* no es válido|literal/, 'sintaxis'],
+    [/falta el operador|se escribe junto|menor o igual|no la palabra|hay un '.' de más|en C se escribe '|el tipo va entre paréntesis/, 'sintaxis'], [/se esperaba|falta una expresión|carácter no válido|carácter invisible|no es un tipo|no existe en C|no se escribe|no se entiende|símbolo|número .* no es válido|literal/, 'sintaxis'],
     [/matriz|corchete/, 'arreglo']
   ];
   function conCodigo(arr, pref) { return arr.map((d) => { let code = pref + 'otro'; if (d.kb && own(KB_CODIGO, d.kb)) code = pref + KB_CODIGO[d.kb]; else for (const [re, c] of CODIGOS) if (re.test(d.msg)) { code = pref + c; break; } return Object.assign({ code }, d); }); }
