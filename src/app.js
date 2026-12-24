@@ -59,6 +59,11 @@
     clearTimeout(toastTimer); if (!sticky) toastTimer = setTimeout(() => { t.hidden = true; }, label ? 9000 : 4500);
   }
 
+  // un aviso escrito dentro de una ventana no se pierde cuando la ventana se cierra («Deshacer» incluido): pasa a la página
+  function soltarToast(d) { const t = $('toast'); if (t && !t.hidden && t.parentNode === d) (document.querySelector('dialog[open]') || document.body).appendChild(t); }
+  // al rearmar una lista se pierde el botón que tenía el foco: con el teclado habría que empezar desde arriba
+  function enfocar(e) { if (e && !e.disabled) e.focus({ preventScroll: true }); }
+
   /* ---------- datos del alumno y cabecera ---------- */
   let user = (function () {
     const g = store.json('user', {}), u = { name: '', dni: '', curso: '', mat: '', ciclo: '' };
@@ -1050,7 +1055,7 @@
       cm.appendChild(el('small', '', (d.nivel === 'aviso' ? 'Aviso' : 'Error') + (c.fecha ? ' · ' + c.fecha : '') + ' · ' + (c.codigo || '').split('\n').length + ' líneas de código'));
       lb.appendChild(cb); lb.appendChild(cm); li.appendChild(lb);
       const del = btnEl('', 'mini ico', () => {
-        Compartir.borrar(k, almacen); olvidarMem(k); casosSel.delete(k); pintarCasos();
+        Compartir.borrar(k, almacen); olvidarMem(k); casosSel.delete(k); pintarCasos(); enfocar(ul2.querySelector('button') || dCasos.querySelector('[data-close]'));
         toast('Caso borrado.', 'Deshacer', () => { guardarConRespaldo(c); casosSel.add(k); pintarCasos(); });
       }, 'Borrar este caso'); del.title = 'Borrar este caso'; del.appendChild(ico('borrar'));
       li.appendChild(del); ul2.appendChild(li);
@@ -1175,7 +1180,7 @@
   }
   $('readBtn').addEventListener('click', () => setLectura(!document.documentElement.classList.contains('lectura')));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.documentElement.classList.contains('lectura') && $('bubble').hidden && !document.querySelector('dialog[open]')) { e.preventDefault(); setLectura(false); }
+    if (e.key === 'Escape' && !e.defaultPrevented && document.documentElement.classList.contains('lectura') && $('bubble').hidden && !document.querySelector('dialog[open]')) { e.preventDefault(); setLectura(false); }
   });
 
   /* ---------- consola ---------- */
@@ -1919,7 +1924,15 @@ self.postMessage({ type: 'ready' });`;
       nm.addEventListener('input', () => { p.n = nm.value; pruRes = fresca ? pruRes : null; persist(); });
       cab.appendChild(nm);
       cab.appendChild(btnEl('Usar', 'mini', () => { inTxt.value = p.i; inTxt.dispatchEvent(new Event('input', { bubbles: true })); dPru.close(); toast('La prueba quedó en «Entrada». Aprieta Ejecutar.'); }, 'Poner la prueba ' + (i + 1) + ' en el cuadro de entrada'));
-      cab.appendChild(btnEl('Borrar', 'mini danger', () => { T.splice(i, 1); pruRes = null; persist(); pruRender(); }, 'Borrar la prueba ' + (i + 1)));
+      cab.appendChild(btnEl('Borrar', 'mini danger', () => {
+        const prog = cur; T.splice(i, 1); pruRes = null; $('pruEstado').textContent = ''; persist(); pruRender();
+        enfocar(ls.children.length ? ls.children[Math.min(i, ls.children.length - 1)].querySelector('.danger') : $('pruAdd'));
+        toast('Prueba borrada.', 'Deshacer', () => {
+          if (progs.indexOf(prog) < 0 || (prog.tests || []).length >= MAX_PRUEBAS) return;
+          if (!prog.tests) prog.tests = []; prog.tests.splice(Math.min(i, prog.tests.length), 0, p); pruRes = null; persist();
+          if (dPru.open && prog === cur) { pruRender(); enfocar(ls.children[Math.min(i, ls.children.length - 1)].querySelector('.danger')); }
+        });
+      }, 'Borrar la prueba ' + (i + 1)));
       li.appendChild(cab);
       const en = el('textarea'); en.rows = Math.min(6, Math.max(2, p.i.split('\n').length)); en.value = p.i; en.spellcheck = false; en.setAttribute('aria-label', 'Entrada de la prueba ' + (i + 1));
       en.addEventListener('input', () => { p.i = en.value; if (pruRes) { pruRes = null; li.querySelectorAll('.pruout').forEach((n) => n.remove()); $('pruList').querySelectorAll('.pruver').forEach((n) => { n.hidden = true; }); $('pruEstado').textContent = ''; } persist(); });
@@ -1948,7 +1961,7 @@ self.postMessage({ type: 'ready' });`;
   }
   async function pruEjecutarTodas() {
     const T = pruTests(); if (!T.length) return false;
-    flushSave(); const src = ta.value, items = [], prog = cur;
+    flushSave(); const src = ta.value, items = [], prog = cur, foco = document.activeElement;
     $('pruRun').disabled = true; $('pruShot').disabled = true; $('pruEstado').textContent = 'Ejecutando…';
     for (let k = 0; k < T.length; k++) { $('pruEstado').textContent = 'Ejecutando ' + (k + 1) + ' de ' + T.length + '…'; items.push(await correrCaso(src, T[k].i)); }
     pruRes = { code: src, items };
@@ -1956,7 +1969,8 @@ self.postMessage({ type: 'ready' });`;
     const listo = !!ej && propias.length >= ej.p.length && propias.every((v) => v.ok);
     if (listo) { const h = ejResueltos(); if (!h[ej.t]) { h[ej.t] = 1; store.set('ejok', JSON.stringify(h)); } }
     $('pruEstado').textContent = pruResumen() + (listo ? ' ¡' + ej.t + ' resuelto!' : '');
-    pruRender(); return true;
+    pruRender(); if (dPru.open && foco && dPru.contains(foco) && document.activeElement !== foco && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) enfocar(foco);
+    return true;
   }
 
   /* ---------- una captura por prueba: vista previa, nombre y descarga de todas juntas (.zip) ---------- */
@@ -2170,7 +2184,9 @@ self.postMessage({ type: 'ready' });`;
       const veces = pasos.filter(igual).length, vez = pasos.slice(0, pos + 1).filter(igual).length;
       $('pasoVuelta').textContent = veces > 1 ? '↻ vuelta ' + vez + ' de ' + veces : '';
       $('pasoPant').textContent = p.salidaDespues || '(todavía no se mostró nada)';
+      const conFoco = document.activeElement;
       $('pasoAtr').disabled = pos === 0; $('pasoSig').disabled = $('pasoFin').disabled = pos === pasos.length - 1;
+      if (conFoco && conFoco.disabled && dlg.contains(conFoco)) enfocar(pos ? $('pasoAtr') : $('pasoSig'));   // un botón apagado no recibe teclas: en el último paso las flechas dejaban de andar
     }
     function iniciar() {
       parar();
@@ -2289,7 +2305,7 @@ self.postMessage({ type: 'ready' });`;
     const chips = $('exChips'); chips.textContent = '';
     ['Todos'].concat(temas).forEach((t) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chipbtn'; b.textContent = t; b.setAttribute('aria-pressed', t === exTema ? 'true' : 'false');
-      b.addEventListener('click', () => { exTema = t; pintarEjemplos(); });
+      b.addEventListener('click', () => { exTema = t; pintarEjemplos(); enfocar(chips.querySelector('[aria-pressed="true"]')); });
       chips.appendChild(b);
     });
     const lista = $('exList'); lista.textContent = '';
@@ -2342,7 +2358,7 @@ self.postMessage({ type: 'ready' });`;
     const chips = $('ejChips'); chips.textContent = '';
     ['Todos'].concat(temas).forEach((t) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chipbtn'; b.textContent = t; b.setAttribute('aria-pressed', t === ejTema ? 'true' : 'false');
-      b.addEventListener('click', () => { ejTema = t; pintarEjercicios(); });
+      b.addEventListener('click', () => { ejTema = t; pintarEjercicios(); enfocar(chips.querySelector('[aria-pressed="true"]')); });
       chips.appendChild(b);
     });
     const lista = $('ejList'); lista.textContent = ''; lista.scrollTop = 0;
@@ -2403,8 +2419,11 @@ self.postMessage({ type: 'ready' });`;
         const commit = (ok) => {
           if (done) return; done = true;
           const v = inp.value.trim();
+          const teclado = document.activeElement === inp;
           if (ok && v && v !== p.name) { p.name = v; p.auto = false; if (p === cur) { $('pnameTxt').textContent = v; $('pname').setAttribute('aria-label', 'Programa actual: ' + v + '. Abrir lista de programas'); } persist(); }
-          renderProgs();
+          // se cambia solo esta fila: al rearmar la lista entera se perdía el clic que la persona estaba haciendo en otro botón
+          nm.textContent = p.name; rn.setAttribute('aria-label', 'Cambiar nombre de ' + p.name); del.setAttribute('aria-label', 'Borrar ' + p.name);
+          rn.hidden = false; if (inp.parentNode) inp.parentNode.replaceChild(ob, inp); if (teclado) enfocar(rn);
         };
         inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(true); } else if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); commit(false); } });
         inp.addEventListener('blur', () => commit(true));
@@ -2414,8 +2433,9 @@ self.postMessage({ type: 'ready' });`;
         const idx = progs.indexOf(p); if (p === cur) flushSave();
         progs.splice(idx, 1); anotarBorrado(p.id, Math.max(Date.now(), p.t));
         if (p === cur) { if (progs.length) showProgram(progs.slice().sort((a, b) => b.t - a.t)[0]); else newProgram(); }
-        persist(); renderProgs();
-        toast('Programa borrado.', 'Deshacer', () => { anotarBorrado(p.id, 0); p.t = Date.now(); progs.splice(Math.min(idx, progs.length), 0, p); persist(); if (dProgs.open) renderProgs(); });
+        const fila = [...ul2.children].indexOf(li);
+        persist(); renderProgs(); enfocar((ul2.children[Math.min(fila, ul2.children.length - 1)] || ul2).querySelector('button:last-child'));
+        toast('Programa borrado.', 'Deshacer', () => { anotarBorrado(p.id, 0); p.t = Date.now(); progs.splice(Math.min(idx, progs.length), 0, p); persist(); if (dProgs.open) { renderProgs(); enfocar(ul2.querySelector('.open')); } });
       });
       li.appendChild(ob); li.appendChild(rn); li.appendChild(del); ul2.appendChild(li);
     });
@@ -2433,7 +2453,7 @@ self.postMessage({ type: 'ready' });`;
       if (e.target.closest && e.target.closest('[data-close]')) { d.close(); return; }
       if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); }
     });
-    d.addEventListener('close', () => { $('more').open = matchMedia('(min-width: 1100px)').matches; });
+    d.addEventListener('close', () => { soltarToast(d); $('more').open = matchMedia('(min-width: 1100px)').matches; });
   });
   $('settings').addEventListener('click', () => {
     $('uName').value = user.name; $('uDni').value = user.dni; $('uCurso').value = user.curso; $('uMat').value = user.mat; $('uCiclo').value = user.ciclo;
