@@ -22,6 +22,10 @@ const casos = [
 ];
 (async () => {
   for (const [src, q] of casos) { const r = await corre(src, '', true), t = r ? resumen(src, r.pasos) : 'no compila'; if (t === q) bien++; else falla(JSON.stringify(src) + '\n  dio  ' + t + '\n  y es ' + q); }
+  { // dos variables con el mismo nombre: se ven las dos, y cada una lleva su propia marca
+    const r = await corre('int main() {\n int S = 0;\n {\n  int S;\n  S = 5;\n }\n S = 1;\n}', '', true), v = r.pasos.filter((x) => x[0] >= 0).map((x) => JSON.stringify(x[1])).join(' '), m = r.pasos.filter((x) => x[0] < 0).map((x) => x[1][0][2] ? 'adentro' : 'afuera').join(' ');
+    if (v === '{"S (de afuera)":0,"S":0} {"S (de afuera)":0,"S":5} {"S":0} {"S":1}' && m === 'adentro adentro afuera') bien++; else falla('variable tapada: ' + v + ' | ' + m);
+  }
   for (const d of ['cases', 'ejercicios']) for (const f of fs.readdirSync(path.join(__dirname, d)).filter((x) => x.endsWith('.c'))) {
     const src = fs.readFileSync(path.join(__dirname, d, f), 'utf8'), i = path.join(__dirname, d, f.replace(/\.c$/, '.in')), ent = fs.existsSync(i) ? fs.readFileSync(i, 'utf8') : '';
     if (/rand|time\s*\(|clock/.test(src)) continue;

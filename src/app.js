@@ -1573,14 +1573,21 @@ self.postMessage({ type: 'ready' });`;
   });
 
   /* ---------- captura PNG (código + entrada + salida) ---------- */
-  function rowsOf(segs, cols) {
+  // palabras: una línea de código que no entra se corta en un espacio y no por la mitad de una palabra (la salida se corta como en la consola)
+  function rowsOf(segs, cols, palabras) {
     const rows = []; let row = [], n = 0;
     const push = () => { rows.push(row); row = []; n = 0; };
     segs.forEach(([cls, text]) => {
       text.replace(/\t/g, SP()).split('\n').forEach((part, i) => {
         if (i > 0) push();
         while (part.length) {
-          const take = part.slice(0, cols - n);
+          let take = part.slice(0, cols - n);
+          if (palabras && take.length < part.length && n + take.length > cols / 2 && part[take.length] !== ' ') {
+            const esp = take.lastIndexOf(' ');
+            if (esp < 0 && n > cols / 2 && part.length <= cols) { push(); row.wrapped = true; continue; }
+            if (esp >= 0 && n + esp > cols / 2) take = part.slice(0, esp + 1);
+            if (take.length < cols - n) { row.push([cls, take]); part = part.slice(take.length); push(); row.wrapped = true; continue; }
+          }
           row.push([cls, take]); n += take.length; part = part.slice(take.length);
           if (n >= cols) { push(); row.wrapped = true; }
         }
@@ -1611,7 +1618,7 @@ self.postMessage({ type: 'ready' });`;
       text.split('\n').forEach((part, i) => { if (i > 0) { lineSegs.push(curSegs); curSegs = []; } if (part) curSegs.push([cls, part]); });
     });
     lineSegs.push(curSegs);
-    lineSegs.forEach((segs, i) => { rowsOf(segs, cols).forEach((r, j) => codeRows.push({ n: j === 0 ? i + 1 : '', r })); });
+    lineSegs.forEach((segs, i) => { rowsOf(segs, cols, true).forEach((r, j) => codeRows.push({ n: j === 0 ? i + 1 : '', r })); });
     // un programa larguísimo no cabe en una imagen: se muestran el principio y el final
     if (codeRows.length > 600) { const om = codeRows.length - 500; codeRows.splice(400, om, { n: '', r: [['dim', '… (' + om + ' líneas omitidas) …']] }); }
     const outSegs = [];
@@ -1654,8 +1661,13 @@ self.postMessage({ type: 'ready' });`;
     const d = new Date(), stamp = pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     ctx.fillStyle = TXT; ctx.font = '700 19px ' + UI; ctx.fillText(user.name || nombre, padX, 22);
     ctx.font = '13px ' + UI; ctx.fillStyle = SUB; datosLin.forEach((t, i) => ctx.fillText(t, padX, 44 + i * 18));
+    ctx.font = '700 19px ' + UI; const lugarNom = W - 2 * padX - 20 - ctx.measureText(user.name || '').width;
+    let nomImg = user.name ? nombre : stamp, tamNom = 14;   // un nombre largo se achica, y si ni así entra se corta: antes pisaba el del alumno
+    ctx.font = '700 14px ' + UI;
+    while (tamNom > 11 && ctx.measureText(nomImg).width > lugarNom) { tamNom--; ctx.font = '700 ' + tamNom + 'px ' + UI; }
+    while (nomImg.length > 8 && ctx.measureText(nomImg).width > lugarNom) nomImg = nomImg.replace(/…$/, '').slice(0, -1).trimEnd() + '…';
     ctx.textAlign = 'right';
-    ctx.font = '700 14px ' + UI; ctx.fillStyle = TXT; ctx.fillText(user.name ? nombre : stamp, W - padX, 22);
+    ctx.fillStyle = TXT; ctx.fillText(nomImg, W - padX, 22);
     if (user.name) { ctx.font = '12px ' + UI; ctx.fillStyle = SUB; ctx.fillText(stamp, W - padX, 44); }
     ctx.textAlign = 'left';
     ctx.fillStyle = TXT; ctx.fillRect(padX, headH - 10, W - 2 * padX, 1);
@@ -2116,7 +2128,7 @@ self.postMessage({ type: 'ready' });`;
       return v;
     }
     const clv = (x) => (x && x.filas ? x.t : x);
-    const cambio = (p, k) => p.profAntes === p.prof && Object.prototype.hasOwnProperty.call(p.antes, k) && clv(p.antes[k]) !== clv(p.despues[k]);
+    const cambio = (p, k) => p.profAntes === p.prof && p.idA[k] === p.idD[k] && Object.prototype.hasOwnProperty.call(p.antes, k) && clv(p.antes[k]) !== clv(p.despues[k]);
     const parar = () => { if (timer) { clearInterval(timer); timer = null; $('pasoRep').textContent = 'Reproducir'; } };
     // la línea sin sus comentarios (lo que está entre comillas no se toca)
     const sinComentarios = (t) => t.replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\/.*$|\/\*.*?(?:\*\/|$)/g, (m, c) => c || '').trim();
@@ -2269,17 +2281,17 @@ self.postMessage({ type: 'ready' });`;
           if (l === -5) { lazos.set(prof + ':' + v, ++nlazo); return; }
           if (l < 0) {
             v.forEach((x) => {
-              const c = prof + ':' + x[0];
+              const c = prof + ':' + x[0] + '#' + (x[2] || '');
               if (l === -2) sinValor.set(c, new Set()); else if (!x[1]) sinValor.delete(c); else if (sinValor.has(c)) sinValor.get(c).add(x[1].join(','));
             });
             return;
           }
           if (k === 6) prof--;
           if (recs.length >= TOPE) { tope = true; cancelado = true; return; }
-          const w = {}; Object.keys(v).forEach((n) => { w[n] = foto(v[n], tipos && tipos[n], prof + ':' + n); });
+          const w = {}, ids = {}; Object.keys(v).forEach((n) => { ids[n] = (tipos && tipos[n + '#']) || ''; w[n] = foto(v[n], tipos && tipos[n], prof + ':' + n.replace(' (de afuera)', '') + '#' + ids[n]); });
           if (k === 13) previa[prof] = { r, w };
           const pv = previa[prof], antes = (k === 0 || k === 1 || k === 4 || k === 5) && pv && pv.r === r ? pv.w : null; if (antes) previa[prof] = null;
-          recs.push({ l: l, k: k, v: w, antes, out: out, fn: fn || '', prof, r: r || '', par: pars[prof], ex: k === 6 ? [ex[0], ex[1], valorVisible(val, ex[1])] : ex, lazo: k === 0 || k === 1 ? lazos.get(prof + ':' + ex[0]) : 0 });
+          recs.push({ l: l, k: k, ids, v: w, antes, out: out, fn: fn || '', prof, r: r || '', par: pars[prof], ex: k === 6 ? [ex[0], ex[1], valorVisible(val, ex[1])] : ex, lazo: k === 0 || k === 1 ? lazos.get(prof + ':' + ex[0]) : 0 });
         }
       };
       let tardo = false;
@@ -2287,7 +2299,7 @@ self.postMessage({ type: 'ready' });`;
       CRT.runProgram(res.js, io).then((r) => {
         clearTimeout(reloj);
         pasos = [];
-        for (let i = 0; i + 1 < recs.length; i++) if (recs[i].l) pasos.push({ l: recs[i].l, k: recs[i].k, antes: recs[i].antes || recs[i].v, despues: recs[i + 1].v, fnAntes: recs[i].fn, fn: recs[i + 1].fn, salidaAntes: recs[i].out, salidaDespues: recs[i + 1].out,
+        for (let i = 0; i + 1 < recs.length; i++) if (recs[i].l) pasos.push({ l: recs[i].l, k: recs[i].k, antes: recs[i].antes || recs[i].v, despues: recs[i + 1].v, idA: recs[i].ids, idD: recs[i + 1].ids, fnAntes: recs[i].fn, fn: recs[i + 1].fn, salidaAntes: recs[i].out, salidaDespues: recs[i + 1].out,
           r: recs[i].r, ex: recs[i].ex, lazo: recs[i].lazo, profAntes: recs[i].prof, prof: recs[i + 1].prof, par: recs[i + 1].par, dev: recs[i + 1].k === 6 && recs[i + 1].prof < recs[i].prof ? recs[i + 1].ex[2] : undefined });
         if (!pasos.length && tardo) { toast('El programa no termina: revisa si algún lazo se repite para siempre.'); return; }
         if (!pasos.length) { toast('No hay pasos que mostrar en este programa.'); return; }

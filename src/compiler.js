@@ -818,6 +818,7 @@
   const PREC = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10 };
 
   /* ================= GENERADOR ================= */
+  const AFUERA = ' (de afuera)';   // Paso a paso: la variable tapada por otra con el mismo nombre
   const INTLIKE = new Set(['int', 'uint', 'long', 'ulong', 'char', 'uchar', 'short', 'ushort', 'bool']);
   const FLOATLIKE = new Set(['float', 'double']);
   function arith(a, b) {
@@ -1072,7 +1073,11 @@
     trazaTr(line, k, r, ex) { return '$.tr(' + this.trazaArgs(line, k, r, ex) + ')'; }
     trazaArgs(line, k, r, ex) {
       const tipos = {};
-      for (const sc of this.scopes) for (const [nombre, info] of sc) if (this.trazable(nombre, info)) tipos[nombre] = info.type;
+      // «nombre#» dice cuál es cuando hay dos variables con el mismo nombre (una adentro de unas llaves y otra afuera)
+      for (const sc of this.scopes) for (const [nombre, info] of sc) if (this.trazable(nombre, info)) {
+        if (tipos[nombre]) { tipos[nombre + AFUERA] = tipos[nombre]; if (tipos[nombre + '#']) tipos[nombre + AFUERA + '#'] = tipos[nombre + '#']; delete tipos[nombre + '#']; }
+        tipos[nombre] = info.type; if (info.js.indexOf('$') > 0) tipos[nombre + '#'] = info.js;
+      }
       return line + ',' + this.trazaVars() + ',' + (k || 'undefined') + ',' + JSON.stringify(this.cur ? this.cur.name || '' : '') + ',' + JSON.stringify(tipos) + ',' + JSON.stringify(r || '') + ',' + (ex ? JSON.stringify(ex) : 'undefined');
     }
     trazable(nombre, info) { return !!(info && info.js && !info.ptrStr && /^[A-Za-z_]\w*$/.test(nombre)); }
@@ -1093,12 +1098,12 @@
     }
     // aviso para el Paso a paso: -2, variables recién declaradas sin valor; -1, variables o lugares que ya lo tienen
     trazaMarca(cod, l, fin) {
-      const p = l.filter((x) => this.trazable(x[0], this.lookup(x[0]))).map((x) => '[' + JSON.stringify(x[0]) + (x[1] ? ',[' + x[1].map((i) => 'Number(' + this.val(this.expr(i)) + ')').join(',') + ']' : '') + ']');
+      const p = l.filter((x) => this.trazable(x[0], this.lookup(x[0]))).map((x) => '[' + JSON.stringify(x[0]) + (x[1] ? ',[' + x[1].map((i) => 'Number(' + this.val(this.expr(i)) + ')').join(',') + ']' : '') + (this.lookup(x[0]).js.indexOf('$') > 0 ? (x[1] ? ',' : ',0,') + JSON.stringify(this.lookup(x[0]).js) : '') + ']');
       return p.length ? '$.tr(' + cod + ',[' + p.join(',') + '],undefined,' + JSON.stringify(this.cur ? this.cur.name || '' : '') + ')' + fin : '';
     }
     trazaVars() {
       const vis = new Map();
-      for (const sc of this.scopes) for (const [nombre, info] of sc) if (this.trazable(nombre, info)) vis.set(nombre, info.js);
+      for (const sc of this.scopes) for (const [nombre, info] of sc) if (this.trazable(nombre, info)) { if (vis.has(nombre)) { vis.set(nombre + AFUERA, vis.get(nombre)); vis.delete(nombre); } vis.set(nombre, info.js); }
       return '{' + Array.from(vis, ([n, j]) => JSON.stringify(n) + ':' + j).join(',') + '}';
     }
     stmt0(s) {
