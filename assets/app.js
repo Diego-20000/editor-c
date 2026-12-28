@@ -185,7 +185,7 @@
 
   // origen: de dónde viene el texto ('c' archivo o ejemplo, 'a' plantilla, 'u' programa de antes); hoy no se usa
   function showProgram(p, origen) {
-    cur = p; pruAlDia(p);
+    cur = p; pruAlDia(p); pruInvalidar();
     stopRun(true);
     ta.value = p.code; inTxt.value = p.input || '';
     cerrarBurbuja();
@@ -1773,6 +1773,14 @@ self.postMessage({ type: 'ready' });`;
   /* ---------- pruebas: varias entradas guardadas con el programa y «Ejecutar todas» ---------- */
   const dPru = $('dPru');
   let pruRes = null;   // { code, items: [{ estado, out, ... }] } de la última vez que se ejecutaron todas con este código
+  // Dos programas con el mismo código pueden tener otras entradas. Descartar también las respuestas en vuelo.
+  let pruSerie = 0;
+  function pruInvalidar() {
+    pruSerie++;
+    pruRes = null;
+    $('pruEstado').textContent = '';
+    $('pruRun').disabled = $('pruShot').disabled = $('pruCaps').disabled = !(cur && cur.tests && cur.tests.length);
+  }
   const pruTests = () => { if (!cur) return []; if (!Array.isArray(cur.tests)) cur.tests = []; return cur.tests; };
   /* Resultado esperado: el alumno escribe qué debería mostrar el programa y acá se mira si aparece en la salida. No hace falta copiar
      toda la pantalla: alcanza con lo importante, un renglón por cada cosa y en orden. No importan los espacios de más. Un número tiene que
@@ -1947,7 +1955,7 @@ self.postMessage({ type: 'ready' });`;
     const T = pruTests(), fresca = !!(pruRes && pruRes.code === ta.value && pruRes.items.length === T.length);
     $('pruVacio').hidden = T.length > 0;
     $('pruEj').hidden = !T.some((p) => p.ej);
-    $('pruRun').disabled = !T.length; $('pruShot').disabled = !T.length;
+    $('pruRun').disabled = $('pruShot').disabled = $('pruCaps').disabled = !T.length;
     T.forEach((p, i) => {
       const li = el('li', 'pru');
       const cab = el('div', 'prucab');
@@ -1956,17 +1964,17 @@ self.postMessage({ type: 'ready' });`;
       cab.appendChild(nm);
       cab.appendChild(btnEl('Usar', 'mini', () => { inTxt.value = p.i; inTxt.dispatchEvent(new Event('input', { bubbles: true })); dPru.close(); toast('La prueba quedó en «Entrada». Aprieta Ejecutar.'); }, 'Poner la prueba ' + (i + 1) + ' en el cuadro de entrada'));
       cab.appendChild(btnEl('Borrar', 'mini danger', () => {
-        const prog = cur; T.splice(i, 1); pruRes = null; $('pruEstado').textContent = ''; persist(); pruRender();
+        const prog = cur; T.splice(i, 1); pruInvalidar(); persist(); pruRender();
         enfocar(ls.children.length ? ls.children[Math.min(i, ls.children.length - 1)].querySelector('.danger') : $('pruAdd'));
         toast('Prueba borrada.', 'Deshacer', () => {
           if (progs.indexOf(prog) < 0 || (prog.tests || []).length >= MAX_PRUEBAS) return;
-          if (!prog.tests) prog.tests = []; prog.tests.splice(Math.min(i, prog.tests.length), 0, p); pruRes = null; persist();
+          if (!prog.tests) prog.tests = []; prog.tests.splice(Math.min(i, prog.tests.length), 0, p); if (prog === cur) pruInvalidar(); persist();
           if (dPru.open && prog === cur) { pruRender(); enfocar(ls.children[Math.min(i, ls.children.length - 1)].querySelector('.danger')); }
         });
       }, 'Borrar la prueba ' + (i + 1)));
       li.appendChild(cab);
       const en = el('textarea'); en.rows = Math.min(6, Math.max(2, p.i.split('\n').length)); en.value = p.i; en.spellcheck = false; en.setAttribute('aria-label', 'Entrada de la prueba ' + (i + 1));
-      en.addEventListener('input', () => { p.i = en.value; if (pruRes) { pruRes = null; li.querySelectorAll('.pruout').forEach((n) => n.remove()); $('pruList').querySelectorAll('.pruver').forEach((n) => { n.hidden = true; }); $('pruEstado').textContent = ''; } persist(); });
+      en.addEventListener('input', () => { p.i = en.value; pruInvalidar(); $('pruList').querySelectorAll('.pruout').forEach((n) => n.remove()); $('pruList').querySelectorAll('.pruver').forEach((n) => { n.hidden = true; }); persist(); });
       const es = el('textarea'); es.rows = Math.min(6, Math.max(2, (p.e || '').split('\n').length)); es.value = p.e || ''; es.maxLength = 2000; es.spellcheck = false; es.placeholder = 'Por ejemplo: El promedio es 7.50'; es.setAttribute('aria-label', 'Qué debería mostrar la prueba ' + (i + 1));
       const chip = el('p', 'pruver'); chip.setAttribute('role', 'status');
       if (p.ej) { en.readOnly = true; es.readOnly = true; }
@@ -1993,13 +2001,19 @@ self.postMessage({ type: 'ready' });`;
   async function pruEjecutarTodas() {
     const T = pruTests(); if (!T.length) return false;
     flushSave(); const src = ta.value, items = [], prog = cur, foco = document.activeElement;
-    $('pruRun').disabled = true; $('pruShot').disabled = true; $('pruEstado').textContent = 'Ejecutando…';
-    for (let k = 0; k < T.length; k++) { $('pruEstado').textContent = 'Ejecutando ' + (k + 1) + ' de ' + T.length + '…'; items.push(await correrCaso(src, T[k].i)); }
+    const serie = ++pruSerie;
+    $('pruRun').disabled = $('pruShot').disabled = $('pruCaps').disabled = true;
+    for (let k = 0; k < T.length; k++) {
+      $('pruEstado').textContent = 'Ejecutando ' + (k + 1) + ' de ' + T.length + '…';
+      items.push(await correrCaso(src, T[k].i));
+      if (serie !== pruSerie || cur !== prog) return false;
+      if (src !== ta.value) { pruInvalidar(); return false; }
+    }
     pruRes = { code: src, items };
     const ej = ejDe(prog), propias = T.map((p, i) => (p.ej ? pruVeredicto(p, items[i]) : null)).filter(Boolean);
     const listo = !!ej && propias.length >= ej.p.length && propias.every((v) => v.ok);
     if (listo) { const h = ejResueltos(); if (!h[ej.t]) { h[ej.t] = 1; store.set('ejok', JSON.stringify(h)); } }
-    $('pruEstado').textContent = pruResumen() + (listo ? ' ¡' + ej.t + ' resuelto!' : '');
+    $('pruEstado').textContent = pruResumen() + (listo ? ' ¡' + ej.t + (ej.t.startsWith('Práctica') ? ' resuelta!' : ' resuelto!') : '');
     pruRender(); if (dPru.open && foco && dPru.contains(foco) && document.activeElement !== foco && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) enfocar(foco);
     return true;
   }
@@ -2220,7 +2234,34 @@ self.postMessage({ type: 'ready' });`;
       const cam = Object.keys(d).filter((k) => cambio(p, k));
       return fila(ficha(txt)) + pie(cam.length ? 'Cambió: ' + cam.join(', ') + '.' : 'No cambió ninguna variable.');
     }
+    // Solo el ejemplo original. Las entradas se pueden cambiar para ensayar otros casos.
+    const guia = $('guiaSuma');
+    function pintarGuia() {
+      if (guia.hidden || !guia.open) return;
+      const filas = $('guiaFilas');
+      filas.textContent = '';
+      const acciones = (p) => {
+        const linea = lineas[p.l - 1].trim();
+        if (linea.startsWith('scanf')) return ['leer V', '¿Se cumple V != 0? Decide si toca sumar o salir del lazo.'];
+        if (linea.startsWith('while')) return p.k === 1
+          ? ['V != 0 → V', 'La condición es verdadera. ¿Cuánto dará SUMA + V?']
+          : ['V != 0 → F', 'El 0 marca el final. ¿Qué valor queda para mostrar?'];
+        if (linea.startsWith('SUMA = 0')) return ['SUMA = 0', '¿Por qué conviene empezar en cero? ¿Qué pasaría si empezaras en 1?'];
+        if (linea.startsWith('SUMA = SUMA')) return ['SUMA = SUMA + V', 'Compara el total con tu tabla. ¿Qué dato se debe leer ahora?'];
+        if (linea.includes('Suma total')) return ['mostrar SUMA', 'Comprueba el total en Pantalla. Prueba otra vez con un único 0 en Entrada. ¿Cuántas vueltas habrá?'];
+        return ['mostrar mensaje', 'El mensaje pide un número. V cambia cuando se ejecuta scanf.'];
+      };
+      $('guiaPregunta').textContent = acciones(pasos[pos])[1];
+      // Mantener visibles los pasos recientes sin adelantar los resultados.
+      for (let i = Math.max(0, pos - 4); i <= pos; i++) {
+        const p = pasos[i], fila = filas.insertRow();
+        for (const valor of [i + 1, acciones(p)[0], p.despues.V, p.despues.SUMA])
+          fila.insertCell().textContent = valor == null ? '?' : valor;
+      }
+    }
+    guia.addEventListener('toggle', pintarGuia);
     function pinta() {
+      pintarGuia();
       const p = pasos[pos]; if (!p) return;
       let h = '';
       const foco = document.activeElement && document.activeElement.classList.contains('paso-ln') ? document.activeElement.dataset.l : '';   // al volver a dibujar se perdería
@@ -2310,6 +2351,8 @@ self.postMessage({ type: 'ready' });`;
         if (tope) av.push('Se muestran solo los primeros ' + TOPE + ' pasos.');
         if (r && r.error) av.push('El programa terminó con un error en la línea ' + (r.line || '?') + '.');
         $('pasoAviso').textContent = av.length ? av.join(' ') : 'Los datos se toman de «Entrada». Usa Siguiente o Reproducir, o toca una línea para saltar hasta ahí.';
+        guia.hidden = typeof EXAMPLES === 'undefined' || !EXAMPLES.some(e => e.t === 'Sumar hasta el cero' && e.c.trim() === src.trim()) || !!av.length;
+        guia.open = !guia.hidden;
         pasan = new Set(pasos.map((p) => p.l)); pos = 0; dlg.showModal(); pinta();
       });
     }
@@ -2347,7 +2390,7 @@ self.postMessage({ type: 'ready' });`;
   $('pruAdd').addEventListener('click', () => {
     const T = pruTests(); if (!cur) return;
     if (T.length >= MAX_PRUEBAS) { toast('Hay un máximo de ' + MAX_PRUEBAS + ' pruebas por programa.'); return; }
-    T.push({ n: 'Prueba ' + (T.length + 1), i: inTxt.value.replace(/\n+$/, '') }); pruRes = null; persist(); pruRender();
+    T.push({ n: 'Prueba ' + (T.length + 1), i: inTxt.value.replace(/\n+$/, '') }); pruInvalidar(); persist(); pruRender();
     $('pruList').lastElementChild.querySelector('input').focus({ preventScroll: false });
   });
   $('pruRun').addEventListener('click', pruEjecutarTodas);
@@ -2418,7 +2461,14 @@ self.postMessage({ type: 'ready' });`;
   function pruAlDia(p) {
     const e = ejDe(p); if (!e) return;
     const van = pruLimpiar(e.p), sinNombre = (l) => JSON.stringify(l.map((t) => Object.assign({}, t, { n: '' })));
-    if (sinNombre(p.tests.filter((t) => t.ej)) !== sinNombre(van)) p.tests = van.concat(p.tests.filter((t) => !t.ej)).slice(0, MAX_PRUEBAS);
+    if (sinNombre(p.tests.filter((t) => t.ej)) === sinNombre(van)) return;
+    const propias = p.tests.filter((t) => !t.ej);
+    // Si la nueva edición agrega casos, nunca se borra una prueba del alumno para hacerles lugar.
+    if (van.length + propias.length > MAX_PRUEBAS) {
+      toast('Se conservaron tus pruebas. Para actualizar las del ejercicio, deja espacio y vuelve a abrir el programa.');
+      return;
+    }
+    p.tests = van.concat(propias);
   }
   // parte un renglón largo en varios, sin cortar palabras
   function enRenglones(t, ancho) {
@@ -2445,7 +2495,7 @@ self.postMessage({ type: 'ready' });`;
       if (e.s !== sub) { sub = e.s; const h = document.createElement('h3'); h.textContent = sub; lista.appendChild(h); }
       const b = document.createElement('button'); b.type = 'button'; b.className = 'exrow';
       const a = document.createElement('b'); a.textContent = e.t + ' · ' + e.d; b.dataset.ej = e.t;
-      const est = hechos[e.t] ? '✓ Resuelto' : empezados.has(e) ? 'Empezado' : '';
+      const est = hechos[e.t] ? (e.t.startsWith('Práctica') ? '✓ Resuelta' : '✓ Resuelto') : empezados.has(e) ? 'Empezado' : '';
       if (est) { const c = document.createElement('i'); c.className = 'ejst' + (hechos[e.t] ? ' ok' : ''); c.textContent = est; a.appendChild(document.createTextNode(' ')); a.appendChild(c); }
       const s = document.createElement('span'); s.textContent = e.q.replace(/\s+/g, ' ');
       b.appendChild(a); b.appendChild(s); b.addEventListener('click', () => abrirEjercicio(i)); lista.appendChild(b);
@@ -2852,7 +2902,11 @@ self.postMessage({ type: 'ready' });`;
         const nw = reg.installing; if (!nw) return;
         nw.addEventListener('statechange', () => {
           if (nw.state === 'installed' && navigator.serviceWorker.controller) offer(nw);
-          else if (nw.state === 'activated' && !hadController && !store.get('offlineSeen', '')) { store.set('offlineSeen', '1'); toast('Listo: el editor ya funciona sin conexión.'); }
+          else if (nw.state === 'activated' && !hadController && !store.get('offlineSeen', '')) {
+            store.set('offlineSeen', '1');
+            // No tapar un aviso más importante, por ejemplo el de un enlace dañado.
+            if (!$('toast') || $('toast').hidden) toast('Listo: el editor ya funciona sin conexión.');
+          }
         });
       });
       const check = () => { try { reg.update().catch(() => {}); } catch (e) { /* sin red */ } };

@@ -46,6 +46,21 @@ g.E.forEach((e) => {   // el enunciado como comentario no rompe el programa
   const r = compile('/* ' + e.t + ': ' + e.d + '\n\n' + e.q + '\n*/\n#include <stdio.h>\nint main() {\n}\n'); if (r.errors.length || r.warnings.length) { mal++; console.log('FALLA enunciado de ' + e.t); }
   e.p.forEach((p) => { const m = revisa(p, p.e); if (m) { mal++; console.log('FALLA la prueba «' + p.n + '» de ' + e.t + ' se contradice: ' + JSON.stringify(m)); } });
 });
-const total = casos.length + ejercicio.length + veredictos.length + 1;
+// La lista puede crecer al cambiar de edición. Nunca se sacrifica una prueba personal para actualizarla.
+const extraer = (nombre) => {
+  const inicio = a.indexOf('  function ' + nombre + '(');
+  return a.slice(inicio, a.indexOf('\n  }\n', inicio) + 5);
+};
+const actualizar = new Function('EJERCICIOS', 'MAX_PRUEBAS', 'nombreLimpio', 'toast',
+  [extraer('pruLimpiar'), extraer('ejDe'), extraer('pruAlDia'), 'return pruAlDia;'].join('\n'))(g.E, 30, (n) => n, () => {});
+const uno = g.E.find((e) => e.t === 'Problema 1');
+const previo = (n) => ({ name: uno.t, tests: uno.p.slice(0, -1).concat(Array.from({ length: n }, (_, j) => ({ n: 'Personal ' + j, i: String(j) }))) });
+const lleno = previo(31 - uno.p.length), antes = JSON.stringify(lleno);
+actualizar(lleno);
+if (JSON.stringify(lleno) !== antes) { mal++; console.log('FALLA al actualizar un ejercicio sin espacio para más pruebas'); }
+const justo = previo(30 - uno.p.length), propias = justo.tests.filter((t) => !t.ej);
+actualizar(justo);
+if (justo.tests.length !== 30 || JSON.stringify(justo.tests.slice(uno.p.length)) !== JSON.stringify(propias)) { mal++; console.log('FALLA al conservar las pruebas personales cuando hay espacio'); }
+const total = casos.length + ejercicio.length + veredictos.length + 3;
 console.log((total - mal) + '/' + total + ' comparaciones bien, ' + g.E.length + ' ejercicios revisados');
 process.exit(mal ? 1 : 0);

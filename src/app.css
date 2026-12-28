@@ -645,3 +645,12 @@ dialog.paso { width: min(1000px, calc(100vw - 32px)); }
   .hoja .t { color: #0000ff; } .hoja .k, .hoja .p { color: #af00db; } .hoja .s { color: #a31515; } .hoja .n { color: #08805a; } .hoja .c { color: #008000; } .hoja .f { color: #795e26; }
   .hoja .in { font-weight: 700; } .hoja .er { color: #c2261b; } .hoja .dim, .hoja .fin { color: #55565d; }
 }
+
+#guiaSuma { margin: 10px 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 13px; }
+#guiaSuma summary { font-weight: 600; cursor: pointer; }
+#guiaSuma p { margin: 7px 0; }
+#guiaTabla { overflow-x: auto; }
+#guiaTabla table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; font-variant-numeric: tabular-nums; }
+#guiaTabla td, #guiaTabla th { padding: 3px 5px; border-top: 1px solid var(--line); }
+#guiaTabla td:nth-child(2) { font-family: monospace; }
+#guiaTabla tr:last-child td { background: rgba(64,145,240,.15); font-weight: 600; }

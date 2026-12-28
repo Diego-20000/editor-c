@@ -3,7 +3,7 @@
 // uso: node tools/ui-reparos.js   (necesita playwright; termina con código distinto de cero si algo falla)
 const { chromium } = require('playwright');
 const path = require('path');
-const url = 'file://' + path.join(__dirname, '..', 'index.html');
+const url = process.env.EDITOR_URL || 'file://' + path.join(__dirname, '..', 'index.html');
 let ok = 0, fallas = 0;
 const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fallas++; console.log('  FALLA ' + m); } };
 
@@ -250,7 +250,7 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
     await pg.click('#inBtn'); await pg.fill('#inTxt', '4\n');
     await pg.click('#pruebas'); await pg.waitForSelector('#dPru[open]');
     await pg.click('#pruAdd'); await pg.click('#pruAdd');
-    const tas = await pg.$$('#pruList textarea'); await tas[1].fill('-7');
+    await pg.getByLabel('Entrada de la prueba 2', { exact: true }).fill('-7');
     const nms = await pg.$$('#pruList input'); await nms[1].fill('negativo');
     await pg.click('#pruRun'); await pg.waitForFunction(() => /terminaron/.test(document.getElementById('pruEstado').textContent), null, { timeout: 20000 });
     const outs = await pg.$$eval('#pruList .pruout', (n) => n.map((x) => x.textContent));
@@ -386,7 +386,7 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
       const cortadas = await pg.evaluate(() => [...document.querySelectorAll('#dSet label, #dSet .srow span, #dSet .foot')].filter((e) => e.offsetParent && (e.scrollWidth > e.clientWidth + 1)).map((e) => e.textContent.trim().slice(0, 40)));
       check(cortadas.length === 0, 'ajustes (' + w + ' px): ningún texto queda cortado' + (cortadas.length ? ': ' + cortadas.join(' | ') : ''));
       check(/Versi[oó]n [0-9a-f]{8}/.test(await pg.textContent('#verTxt')), 'ajustes: muestra la versión instalada');
-      if (w === 1366) { await pg.click('#updBtn'); await pg.waitForTimeout(300); check(/archivo suelto/.test(await pg.textContent('#updMsg')), 'ajustes: en un archivo suelto explica que no se actualiza sola'); }
+      if (w === 1366 && url.startsWith('file:')) { await pg.click('#updBtn'); await pg.waitForTimeout(300); check(/archivo suelto/.test(await pg.textContent('#updMsg')), 'ajustes: en un archivo suelto explica que no se actualiza sola'); }
       await cx.close();
     }
   }
@@ -398,7 +398,7 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
     await new Promise((r) => web.listen(0, '127.0.0.1', r));
     let cx = await br.newContext({ viewport: { width: 1280, height: 800 } }); let pg = await cx.newPage();
     await pg.goto(url); await pg.waitForSelector('#code'); await pg.click('#settings');
-    check(/p[aá]gina de internet/.test(await pg.textContent('#instMsg')) && await pg.isHidden('#instBtn'), 'instalar: con archivo suelto explica que hay que abrir la página');
+    if (url.startsWith('file:')) check(/p[aá]gina de internet/.test(await pg.textContent('#instMsg')) && await pg.isHidden('#instBtn'), 'instalar: con archivo suelto explica que hay que abrir la página');
     await cx.close();
     cx = await br.newContext({ viewport: { width: 1280, height: 800 } }); pg = await cx.newPage();
     await pg.goto('http://127.0.0.1:' + web.address().port + '/'); await pg.waitForSelector('#code'); await pg.click('#settings'); await pg.waitForSelector('#dSet[open]');
@@ -428,11 +428,11 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
   // 14) Descargar la app para Windows: enlace a la última versión publicada en GitHub; no hace pedidos al cargar la página
   {
     const cx = await br.newContext({ viewport: { width: 1280, height: 800 } }); const pg = await cx.newPage();
-    const pedidos = []; pg.on('request', (rq) => { if (/^https?:/.test(rq.url())) pedidos.push(rq.url()); });
+    const pedidos = []; pg.on('request', (rq) => { if (/^https?:/.test(rq.url()) && new URL(rq.url()).origin !== new URL(url).origin) pedidos.push(rq.url()); });
     await pg.goto(url); await pg.waitForSelector('#code'); await pg.click('#settings'); await pg.waitForSelector('#dSet[open]');
     const href = await pg.getAttribute('#descApp', 'href');
     check(/^https:\/\/github\.com\/Diego-20000\/editor-c\/releases\/latest\/download\/Editor-C-Setup\.exe$/.test(href) && await pg.isVisible('#descApp'), 'descarga: el botón apunta al instalador de la última versión');
-    check((await pg.getAttribute('#descApp', 'rel')) === 'noopener' && pedidos.length === 0, 'descarga: abre aparte y no hace pedidos de red al cargar');
+    check((await pg.getAttribute('#descApp', 'rel')) === 'noopener' && pedidos.length === 0, 'descarga: abre aparte y no hace pedidos externos al cargar');
     await cx.close();
   }
 
@@ -535,6 +535,27 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
     await P.evaluate(() => { document.getElementById('pruCaps').click(); document.getElementById('dPru').close(); document.getElementById('pname').click(); document.querySelector('#plist li:nth-child(2) .open').click(); });
     await P.waitForTimeout(6000);
     check(!(await P.isVisible('#dPruCap[open]')) && e3.length === 0, 'capturas por prueba: al cambiar de programa a mitad no se abre con resultados de otro' + (e3.length ? ': ' + e3.join(' | ') : ''));
+    // Mismo código y cantidad de pruebas, pero con otras entradas.
+    const c4 = await br.newContext({ viewport: { width: 1280, height: 800 } });
+    const a = mk('a', 'Uno', 1), b = mk('b', 'Dos', 1);
+    a.code = b.code = '#include <stdio.h>\nint main() { int N; scanf("%d", &N); printf("%d", 2*N); }';
+    a.tests[0].i = '5'; b.tests[0].i = '10';
+    await c4.addInitScript((l) => { localStorage.setItem('editorc.progs', JSON.stringify(l)); localStorage.setItem('editorc.cur', 'a'); }, [a, b]);
+    const Q = await c4.newPage();
+    await Q.goto(url); await Q.click('#pruebas'); await Q.click('#pruRun'); await Q.waitForSelector('.pruout');
+    await Q.click('#dPru [data-close]'); await Q.click('#pname'); await Q.click('#plist li:nth-child(2) .open'); await Q.click('#pruebas');
+    check(await Q.inputValue('#pruList textarea') === '10' && !(await Q.$('.pruout')), 'pruebas: cambiar de programa descarta la salida del anterior');
+    await Q.click('#pruRun'); await Q.waitForSelector('.pruout');
+    check((await Q.textContent('.pruout')).endsWith('20'), 'pruebas: se usa la entrada del segundo programa');
+    // Una respuesta tardía tampoco sirve si cambió la entrada durante la ejecución.
+    await Q.evaluate(() => {
+      document.getElementById('pruRun').click();
+      const entrada = document.querySelector('#pruList textarea');
+      entrada.value = '12'; entrada.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await Q.waitForTimeout(500);
+    check(!(await Q.$('.pruout')) && await Q.isEnabled('#pruRun'), 'pruebas: una salida anterior no vuelve tras editar la entrada');
+    await c4.close();
     await c3.close();
   }
 
@@ -542,7 +563,8 @@ const check = (c, m) => { if (c) { ok++; console.log('  ok   ' + m); } else { fa
   {
     let cx = await br.newContext({ viewport: { width: 1366, height: 768 } }); let pg = await cx.newPage();
     await pg.goto(url); await pg.waitForSelector('#code'); await pg.click('#enlace'); await pg.waitForTimeout(400);
-    check(await pg.isVisible('#pname') && await pg.isVisible('#settings'), 'barra: sigue visible después de tocar «Pasar a otro dispositivo» desde un archivo suelto');
+    if (!url.startsWith('file:')) { await pg.waitForSelector('#dEnlace[open]'); await pg.keyboard.press('Escape'); }
+    check(await pg.isVisible('#pname') && await pg.isVisible('#settings'), 'barra: sigue visible después de tocar «Pasar a otro dispositivo»');
     await pg.click('#avisar'); await pg.waitForSelector('dialog[open]'); await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
     check(await pg.isVisible('#pname'), 'barra: sigue visible después de «Avisar a Diego»');
     await cx.close();

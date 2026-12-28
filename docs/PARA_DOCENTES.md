@@ -18,7 +18,11 @@ Editor de C que corre en el navegador del alumno, en español, sin cuentas, sin 
 El alumno también puede cambiar la ayuda en Ajustes, y queda guardado en su dispositivo. El enlace decide el punto de partida.
 
 ## Ejercicios
-En **«Ejercicios»** están los 59 enunciados del libro «Resolución de problemas con la MPRDP», por tema y sin las soluciones. Al elegir uno, el enunciado queda arriba del programa y sus pruebas quedan cargadas: con «Pruebas» → «Ejecutar todas» el alumno ve si su programa coincide. Los resultados valen aunque cambien las palabras, las mayúsculas o los decimales. La lista marca cuáles resolvió, solo en su dispositivo. Las pruebas miran el resultado, no la técnica usada.
+En **«Ejercicios»** están los 43 problemas y las 16 prácticas de «Resolución de problemas con la MPRDP». Conservan la numeración del libro. Al elegir uno, se abre el enunciado con sus pruebas y el alumno escribe el programa. «Pruebas» → «Ejecutar todas» compara la salida con lo esperado. El progreso queda en ese dispositivo.
+
+Los valores 2 y 2.00 cuentan como iguales. En un mensaje obligatorio se buscan las palabras pedidas, sin distinguir mayúsculas ni tildes. Por ejemplo, «otono» vale por «OTOÑO». Los casos verifican resultados concretos. Para saber cómo llegó a ellos el alumno, pídele que explique su algoritmo y pruebe un dato nuevo.
+
+**Una propuesta para clase.** Antes de ejecutar la práctica 11, pregunta qué debería aparecer si los veinte números son pares. Pide al alumno que anote los dos contadores, decida qué promedio puede calcular y compruebe su predicción con «Solo pares». Después puede repetirlo con «Solo impares».
 
 ## Pruebas de funcionamiento
 En el menú «Más» → **«Pruebas»** el alumno guarda varias entradas con su programa (por ejemplo «el 6 justo», «todo en cero»), las ejecuta todas juntas y baja **una sola captura** con el código y todas las pruebas. Es lo que pide la Unidad 4 (4.3 Pruebas). Las pruebas se guardan en su dispositivo, junto con el programa. En cada una puede escribir **qué debería mostrar** el programa, y al ejecutarlas el editor le dice si coincide. No hace falta copiar toda la pantalla: alcanza con lo importante, un renglón por cada cosa.

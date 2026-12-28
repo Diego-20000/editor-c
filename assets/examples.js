@@ -109,7 +109,7 @@ var EXAMPLES = [
   {
     "g": "Medio",
     "t": "Sumar hasta el cero",
-    "d": "Lazo condicional con lectura adelantada: termina cuando se lee 0.",
+    "d": "Lección 9 · Abre «Paso a paso» para comparar tu tabla de papel con la ejecución hasta leer 0.",
     "e": "10\n20\n5\n0\n",
     "c": "#include <stdio.h>\n\nint main() {\n    int V, SUMA;\n\n    SUMA = 0;\n    printf(\"Número (0 para terminar): \");\n    scanf(\"%d\", &V);\n    while (V != 0) {\n        SUMA = SUMA + V;\n        printf(\"Número (0 para terminar): \");\n        scanf(\"%d\", &V);\n    }\n\n    printf(\"Suma total: %d\\n\", SUMA);\n}\n"
   },
