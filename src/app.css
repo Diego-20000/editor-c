@@ -654,3 +654,7 @@ dialog.paso { width: min(1000px, calc(100vw - 32px)); }
 #guiaTabla td, #guiaTabla th { padding: 3px 5px; border-top: 1px solid var(--line); }
 #guiaTabla td:nth-child(2) { font-family: monospace; }
 #guiaTabla tr:last-child td { background: rgba(64,145,240,.15); font-weight: 600; }
+#simCodigo, #simNivel, #prediccion { background:var(--panel); color:inherit; border:1px solid var(--line); border-radius:9px; padding:10px; max-width:100%; }
+#simCodigo { width:100%; height:clamp(140px,30vh,360px); font:15px/1.45 monospace; }
+#simInforme, #retoTexto { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
+#retoForm, #simInforme:not(:empty) { padding:12px; margin:8px 0; background:var(--panel); border-radius:12px; }

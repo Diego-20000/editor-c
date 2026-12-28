@@ -256,9 +256,20 @@
   <div class="drow"><button class="btn primary" type="button" data-close>Cerrar</button></div>
 </dialog>
 
+<dialog class="wide" id="dSim" aria-labelledby="simTitulo">
+  <h2 id="simTitulo">Simulacro de evaluación</h2>
+  <p>Cuatro problemas originales. En papel, identifica el problema, elige una estrategia, escribe el algoritmo y verifica con datos propios. Después programa en C.</p>
+  <select id="simNivel" aria-label="Problema"></select>
+  <p id="simPregunta"></p>
+  <p class="fine">Lee un dato por línea. Imprime solo el entero pedido, sin mensajes. Cada programa se guarda en este navegador. La puntuación evalúa la ejecución.</p>
+  <textarea id="simCodigo" aria-label="Código C del simulacro" spellcheck="false"></textarea>
+  <div class="drow"><button class="btn primary" id="simCorregir">Evaluar los cuatro</button><button class="btn" data-close>Cerrar</button></div>
+  <div id="simInforme" role="status"></div>
+</dialog>
 <dialog id="dEjer" aria-labelledby="tEjer" class="wide">
   <h2 id="tEjer">Ejercicios</h2>
   <p>Elige uno: el enunciado queda arriba del programa y sus pruebas quedan cargadas. Escribe tu solución y en «Pruebas» → «Ejecutar todas» ves si coincide. Son los ejercicios del libro «Resolución de problemas con la MPRDP».</p>
+  <button type="button" id="simAbrir" class="btn primary">Simulacro de evaluación</button>
   <div class="exchips" id="ejChips" role="group" aria-label="Tema"></div>
   <p class="fine" id="ejAvance" hidden></p>
   <div class="exlist" id="ejList"></div>
@@ -362,6 +373,12 @@
     <button id="pasoRep" class="btn" type="button">Reproducir</button>
     <button id="pasoFin" class="btn" type="button">Ir al final</button>
   </div>
+  <button class="btn" id="retoBtn" type="button">Entrenar · Predecir un valor</button>
+  <form id="retoForm" hidden>
+    <label for="prediccion" id="retoTexto"></label>
+    <div class="drow"><input id="prediccion" autocomplete="off" placeholder="Tu predicción"><button class="btn primary" type="submit">Comprobar</button></div>
+  </form>
+  <div class="fine" role="status" id="retoEstado"></div>
   <details id="guiaSuma" hidden>
     <summary>Lección 9 · Del papel a C</summary>
     <p class="fine">Antes de avanzar, anota V y SUMA en papel. ¿Qué valor tendrá SUMA al leer el 0? Usa Siguiente para comprobar cada cambio.</p>

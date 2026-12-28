@@ -2260,7 +2260,47 @@ self.postMessage({ type: 'ready' });`;
       }
     }
     guia.addEventListener('toggle', pintarGuia);
+    let reto = null, aciertos = 0, intentos = 0;
+    function cancelarReto() {
+      reto = null;
+      $('retoForm').hidden = true;
+      $('retoEstado').textContent = '';
+    }
+    $('retoBtn').onclick = () => {
+      parar();
+      if (reto) { $('prediccion').focus(); return; }
+      for (let i = pos + 1; i < pasos.length; i++) {
+        const p = pasos[i];
+        if (/\b(scanf|getchar|fgets)\s*\(/.test(lineas[p.l - 1])) continue;
+        const nombre = Object.keys(p.despues).find(k => cambio(p, k) && /^-?\d+(\.\d+)?$/.test(String(p.despues[k])));
+        if (!nombre) continue;
+        pos = i - 1; pinta();
+        reto = { nombre, valor: String(p.despues[nombre]) };
+        $('retoTexto').textContent = 'Línea ' + p.l + ' · ' + lineas[p.l - 1].trim() + '  →  ¿Qué valor tendrá ' + nombre + '?';
+        $('retoForm').hidden = false;
+        $('prediccion').value = '';
+        $('prediccion').focus();
+        return;
+      }
+      $('retoEstado').textContent = 'No quedan cambios numéricos para anticipar. Reinicia o prueba otro programa con asignaciones.';
+    };
+    $('retoForm').onsubmit = e => {
+      e.preventDefault();
+      if (!reto) return;
+      const dato = $('prediccion').value.trim().replace(',', '.');
+      if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(dato)) {
+        $('retoEstado').textContent = 'Escribe un número.'; return;
+      }
+      const normal = s => s.replace(/^\+/, '').replace(/^(-?)\./, '$10.').replace(/^(-?)0+(?=\d)/, '$1').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace(/^-0$/, '0');
+      const bien = normal(dato) === normal(reto.valor);
+      const {nombre, valor} = reto;
+      intentos++; if (bien) aciertos++;
+      pos++; pinta();
+      $('retoEstado').textContent = (bien ? '¡Correcto! ' : 'Predijiste ' + dato + '. ') + nombre + ' vale ' + valor + '. Aciertos: ' + aciertos + ' de ' + intentos + '.';
+      $('retoBtn').focus();
+    };
     function pinta() {
+      cancelarReto();
       pintarGuia();
       const p = pasos[pos]; if (!p) return;
       let h = '';
@@ -2351,6 +2391,7 @@ self.postMessage({ type: 'ready' });`;
         if (tope) av.push('Se muestran solo los primeros ' + TOPE + ' pasos.');
         if (r && r.error) av.push('El programa terminó con un error en la línea ' + (r.line || '?') + '.');
         $('pasoAviso').textContent = av.length ? av.join(' ') : 'Los datos se toman de «Entrada». Usa Siguiente o Reproducir, o toca una línea para saltar hasta ahí.';
+        aciertos = intentos = 0;
         guia.hidden = typeof EXAMPLES === 'undefined' || !EXAMPLES.some(e => e.t === 'Sumar hasta el cero' && e.c.trim() === src.trim()) || !!av.length;
         guia.open = !guia.hidden;
         pasan = new Set(pasos.map((p) => p.l)); pos = 0; dlg.showModal(); pinta();
@@ -2377,7 +2418,7 @@ self.postMessage({ type: 'ready' });`;
     }
     $('pasoCod').addEventListener('click', (e) => { const f = e.target.closest('.paso-ln.ir'); if (f) saltar(+f.dataset.l); });
     dlg.addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target === $('prediccion') || e.ctrlKey || e.metaKey || e.altKey) return;
       const f = e.target.closest && e.target.closest('.paso-ln.ir');
       if (f && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); saltar(+f.dataset.l); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); $('pasoSig').click(); }
@@ -2478,6 +2519,63 @@ self.postMessage({ type: 'ready' });`;
       s.push(r); return s.join('\n');
     }).join('\n');
   }
+  // Simulacro independiente de los ejercicios del libro y del programa abierto.
+  const consignas = [
+    ['Secuencia', 'Un taller compra R rollos de 25 metros y utiliza M metros. Lee R y M, enteros no negativos, con M hasta 25 veces R. Muestra los metros restantes.', [['2 7',43],['1 25',0],['0 0',0],['8 0',200]]],
+    ['Decisión', 'Lee el peso de un envío en gramos, entero positivo. Hasta 500 g se pagan 80 pesos. Por encima de 500 g se suman 2 pesos por cada gramo adicional. Muestra el precio total.', [['1',80],['500',80],['501',82],['620',320]]],
+    ['Lazo repetitivo', 'Lee seis temperaturas enteras. Cuenta cuántas están fuera del intervalo de 2 a 8 grados, incluidos ambos límites. Muestra la cantidad.', [['2 3 4 5 6 8',0],['1 2 9 8 0 5',3],['-1 -2 10 20 9 0',6],['8 8 8 8 8 9',1]]],
+    ['Lazo condicional', 'Lee cantidades enteras positivas de botellas hasta recibir 0. Suma las cantidades y muestra cuántas cajas completas de 6 botellas se llenan en total. El primer dato puede ser 0.', [['0',0],['5 1 0',1],['12 7 0',3],['1 1 1 0',0]]]
+  ];
+  const sim = $('dSim'), codigoSim = $('simCodigo');
+  let actual = 0, serieSim = 0;
+  const claves = consignas.map((_, i) => 'sim1-' + i);
+  function mostrarSim(i) {
+    actual = i;
+    $('simPregunta').textContent = consignas[i][1];
+    codigoSim.value = store.get(claves[i], '#include <stdio.h>\n\nint main() {\n    \n}\n');
+    $('simInforme').textContent = '';
+  }
+  consignas.forEach(([tema], i) => $('simNivel').add(new Option((i+1) + ' · ' + tema, i)));
+  $('simNivel').onchange = () => mostrarSim(+$('simNivel').value);
+  codigoSim.oninput = () => {
+    store.set(claves[actual], codigoSim.value);
+    $('simInforme').textContent = '';
+  };
+  $('simAbrir').onclick = () => {
+    dEjer.close(); mostrarSim(actual); sim.showModal();
+  };
+  function bloquearSim(b) {
+    codigoSim.readOnly = b;
+    $('simNivel').disabled = $('simCorregir').disabled = b;
+  }
+  sim.addEventListener('close', () => { serieSim++; bloquearSim(false); });
+  $('simCorregir').onclick = async () => {
+    const turno = ++serieSim, informe = $('simInforme');
+    const fuentes = claves.map((key,i) => i === actual ? codigoSim.value : store.get(key, ''));
+    bloquearSim(true);
+    let total = 0;
+    const resumen = [];
+    try {
+      for (const [i,[tema,,casos]] of consignas.entries()) {
+        let puntos = 0, detalle = '';
+        if (!fuentes[i].trim()) detalle = 'Sin entregar';
+        else for (const [entrada, esperado] of casos) {
+          informe.textContent = 'Evaluando ' + tema.toLowerCase() + '…';
+          const r = await correrCaso(fuentes[i], entrada.split(' ').join('\n'));
+          if (turno !== serieSim) return;
+          if (r.estado !== 'ok') { detalle = pruEstadoTxt(r); break; }
+          const s = r.sal.trim();
+          if (!r.fin && !r.quedan && !r.code && /^[+-]?\d+$/.test(s) && Number(s) === esperado) puntos++;
+          else if (!detalle) detalle = r.fin ? 'Pidió datos de más.' : r.quedan ? 'Quedaron datos sin leer.' :
+            'Entrada ' + entrada + ' → se esperaba ' + esperado + '. Salida: ' + (s.slice(0,60) || 'vacía') + (r.code ? ' (código de salida ' + r.code + ')' : '');
+        }
+        total += puntos;
+        resumen.push(tema + ' · ' + puntos + '/' + casos.length + '  ' + detalle);
+      }
+      informe.textContent = 'Resultado de ejecución · ' + total + '/16\n' + resumen.join('\n');
+    } finally { if (turno === serieSim) bloquearSim(false); }
+  };
+
   function pintarEjercicios() {
     const temas = []; EJERCICIOS.forEach((e) => { if (temas.indexOf(e.g) < 0) temas.push(e.g); });
     const chips = $('ejChips'); chips.textContent = '';

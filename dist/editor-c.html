@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-gy/o2qe1TqPnEiT9hxbJUtXWkHsqwgjIsx0wJK6dzl8=' 'sha256-RDboAcwFCT9GTkxOwBwHOi5Yp4FPUWZgff5yIV1f5Tk=' 'sha256-Nu/4ORBLcZXq0g9qt7X0FiLS7ItfG0hrvVctvAnBblM=' 'sha256-EFbF5w4m8tG7+R2siVpkPw5BJ34rDLU1nwc585isTtg=' 'sha256-5XE6EzX80y9JiyVAjlsOFTDIOX9bDG/IS+Qk5x7nYe8=' 'sha256-RbnJHMHYMhPej/gr6oNr0Q4i84rd65LTznY0esC+8xA=' 'sha256-9G1yR6yNiiwwqw/WVk/mf7wO+zuVJ7o159tBUcPdr7U=' 'sha256-iRos8heKcwKQ4DaCXRuLpQYemKvmBbWBwbnat827SmY=' 'sha256-AfMHub5f6wvQCQYCa2yduoe5/1cN0/m08M553ItZrEw=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-mqErVU136c6QkWXdG9HnCSAWgm5MWPSxsbuPejE2I94='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fU/QoskQuRctWlhECw3JlI6RrDSje0vtV21uFbUnqKQ=' 'sha256-gy/o2qe1TqPnEiT9hxbJUtXWkHsqwgjIsx0wJK6dzl8=' 'sha256-RDboAcwFCT9GTkxOwBwHOi5Yp4FPUWZgff5yIV1f5Tk=' 'sha256-Nu/4ORBLcZXq0g9qt7X0FiLS7ItfG0hrvVctvAnBblM=' 'sha256-EFbF5w4m8tG7+R2siVpkPw5BJ34rDLU1nwc585isTtg=' 'sha256-vzRsFlGh0KTCD5DYiUa6R7WXpoGWny6ACfn0qBR9U+g=' 'sha256-RbnJHMHYMhPej/gr6oNr0Q4i84rd65LTznY0esC+8xA=' 'sha256-7CVLrCKjHZ3CcJXjRwhbHX+6GSCFj4ZalraF7NVPfYc=' 'sha256-iRos8heKcwKQ4DaCXRuLpQYemKvmBbWBwbnat827SmY=' 'sha256-AfMHub5f6wvQCQYCa2yduoe5/1cN0/m08M553ItZrEw=' 'sha256-eDnOIzEinYAB2tOTqOA5fuAMar6Rl/n1njISU2FFeCY=' 'sha256-rgiSH12iMr5IUIltfKReOQmwgPX6XvqRC3qq4U3+BPk=' 'unsafe-eval'; worker-src blob:; child-src blob:; style-src 'sha256-yVtwmRMo9mmsgoPJIpLMRZslw4Y17n0xBwwWhlhxNVM='; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>Editor C</title>
@@ -668,6 +668,10 @@ dialog.paso { width: min(1000px, calc(100vw - 32px)); }
 #guiaTabla td, #guiaTabla th { padding: 3px 5px; border-top: 1px solid var(--line); }
 #guiaTabla td:nth-child(2) { font-family: monospace; }
 #guiaTabla tr:last-child td { background: rgba(64,145,240,.15); font-weight: 600; }
+#simCodigo, #simNivel, #prediccion { background:var(--panel); color:inherit; border:1px solid var(--line); border-radius:9px; padding:10px; max-width:100%; }
+#simCodigo { width:100%; height:clamp(140px,30vh,360px); font:15px/1.45 monospace; }
+#simInforme, #retoTexto { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
+#retoForm, #simInforme:not(:empty) { padding:12px; margin:8px 0; background:var(--panel); border-radius:12px; }
 </style>
 </head>
 <body>
@@ -904,9 +908,20 @@ dialog.paso { width: min(1000px, calc(100vw - 32px)); }
   <div class="drow"><button class="btn primary" type="button" data-close>Cerrar</button></div>
 </dialog>
 
+<dialog class="wide" id="dSim" aria-labelledby="simTitulo">
+  <h2 id="simTitulo">Simulacro de evaluación</h2>
+  <p>Cuatro problemas originales. En papel, identifica el problema, elige una estrategia, escribe el algoritmo y verifica con datos propios. Después programa en C.</p>
+  <select id="simNivel" aria-label="Problema"></select>
+  <p id="simPregunta"></p>
+  <p class="fine">Lee un dato por línea. Imprime solo el entero pedido, sin mensajes. Cada programa se guarda en este navegador. La puntuación evalúa la ejecución.</p>
+  <textarea id="simCodigo" aria-label="Código C del simulacro" spellcheck="false"></textarea>
+  <div class="drow"><button class="btn primary" id="simCorregir">Evaluar los cuatro</button><button class="btn" data-close>Cerrar</button></div>
+  <div id="simInforme" role="status"></div>
+</dialog>
 <dialog id="dEjer" aria-labelledby="tEjer" class="wide">
   <h2 id="tEjer">Ejercicios</h2>
   <p>Elige uno: el enunciado queda arriba del programa y sus pruebas quedan cargadas. Escribe tu solución y en «Pruebas» → «Ejecutar todas» ves si coincide. Son los ejercicios del libro «Resolución de problemas con la MPRDP».</p>
+  <button type="button" id="simAbrir" class="btn primary">Simulacro de evaluación</button>
   <div class="exchips" id="ejChips" role="group" aria-label="Tema"></div>
   <p class="fine" id="ejAvance" hidden></p>
   <div class="exlist" id="ejList"></div>
@@ -1010,6 +1025,12 @@ dialog.paso { width: min(1000px, calc(100vw - 32px)); }
     <button id="pasoRep" class="btn" type="button">Reproducir</button>
     <button id="pasoFin" class="btn" type="button">Ir al final</button>
   </div>
+  <button class="btn" id="retoBtn" type="button">Entrenar · Predecir un valor</button>
+  <form id="retoForm" hidden>
+    <label for="prediccion" id="retoTexto"></label>
+    <div class="drow"><input id="prediccion" autocomplete="off" placeholder="Tu predicción"><button class="btn primary" type="submit">Comprobar</button></div>
+  </form>
+  <div class="fine" role="status" id="retoEstado"></div>
   <details id="guiaSuma" hidden>
     <summary>Lección 9 · Del papel a C</summary>
     <p class="fine">Antes de avanzar, anota V y SUMA en papel. ¿Qué valor tendrá SUMA al leer el 0? Usa Siguiente para comprobar cada cambio.</p>
@@ -7408,7 +7429,47 @@ self.postMessage({ type: 'ready' });`;
       }
     }
     guia.addEventListener('toggle', pintarGuia);
+    let reto = null, aciertos = 0, intentos = 0;
+    function cancelarReto() {
+      reto = null;
+      $('retoForm').hidden = true;
+      $('retoEstado').textContent = '';
+    }
+    $('retoBtn').onclick = () => {
+      parar();
+      if (reto) { $('prediccion').focus(); return; }
+      for (let i = pos + 1; i < pasos.length; i++) {
+        const p = pasos[i];
+        if (/\b(scanf|getchar|fgets)\s*\(/.test(lineas[p.l - 1])) continue;
+        const nombre = Object.keys(p.despues).find(k => cambio(p, k) && /^-?\d+(\.\d+)?$/.test(String(p.despues[k])));
+        if (!nombre) continue;
+        pos = i - 1; pinta();
+        reto = { nombre, valor: String(p.despues[nombre]) };
+        $('retoTexto').textContent = 'Línea ' + p.l + ' · ' + lineas[p.l - 1].trim() + '  →  ¿Qué valor tendrá ' + nombre + '?';
+        $('retoForm').hidden = false;
+        $('prediccion').value = '';
+        $('prediccion').focus();
+        return;
+      }
+      $('retoEstado').textContent = 'No quedan cambios numéricos para anticipar. Reinicia o prueba otro programa con asignaciones.';
+    };
+    $('retoForm').onsubmit = e => {
+      e.preventDefault();
+      if (!reto) return;
+      const dato = $('prediccion').value.trim().replace(',', '.');
+      if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(dato)) {
+        $('retoEstado').textContent = 'Escribe un número.'; return;
+      }
+      const normal = s => s.replace(/^\+/, '').replace(/^(-?)\./, '$10.').replace(/^(-?)0+(?=\d)/, '$1').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace(/^-0$/, '0');
+      const bien = normal(dato) === normal(reto.valor);
+      const {nombre, valor} = reto;
+      intentos++; if (bien) aciertos++;
+      pos++; pinta();
+      $('retoEstado').textContent = (bien ? '¡Correcto! ' : 'Predijiste ' + dato + '. ') + nombre + ' vale ' + valor + '. Aciertos: ' + aciertos + ' de ' + intentos + '.';
+      $('retoBtn').focus();
+    };
     function pinta() {
+      cancelarReto();
       pintarGuia();
       const p = pasos[pos]; if (!p) return;
       let h = '';
@@ -7499,6 +7560,7 @@ self.postMessage({ type: 'ready' });`;
         if (tope) av.push('Se muestran solo los primeros ' + TOPE + ' pasos.');
         if (r && r.error) av.push('El programa terminó con un error en la línea ' + (r.line || '?') + '.');
         $('pasoAviso').textContent = av.length ? av.join(' ') : 'Los datos se toman de «Entrada». Usa Siguiente o Reproducir, o toca una línea para saltar hasta ahí.';
+        aciertos = intentos = 0;
         guia.hidden = typeof EXAMPLES === 'undefined' || !EXAMPLES.some(e => e.t === 'Sumar hasta el cero' && e.c.trim() === src.trim()) || !!av.length;
         guia.open = !guia.hidden;
         pasan = new Set(pasos.map((p) => p.l)); pos = 0; dlg.showModal(); pinta();
@@ -7525,7 +7587,7 @@ self.postMessage({ type: 'ready' });`;
     }
     $('pasoCod').addEventListener('click', (e) => { const f = e.target.closest('.paso-ln.ir'); if (f) saltar(+f.dataset.l); });
     dlg.addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target === $('prediccion') || e.ctrlKey || e.metaKey || e.altKey) return;
       const f = e.target.closest && e.target.closest('.paso-ln.ir');
       if (f && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); saltar(+f.dataset.l); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); $('pasoSig').click(); }
@@ -7626,6 +7688,63 @@ self.postMessage({ type: 'ready' });`;
       s.push(r); return s.join('\n');
     }).join('\n');
   }
+  // Simulacro independiente de los ejercicios del libro y del programa abierto.
+  const consignas = [
+    ['Secuencia', 'Un taller compra R rollos de 25 metros y utiliza M metros. Lee R y M, enteros no negativos, con M hasta 25 veces R. Muestra los metros restantes.', [['2 7',43],['1 25',0],['0 0',0],['8 0',200]]],
+    ['Decisión', 'Lee el peso de un envío en gramos, entero positivo. Hasta 500 g se pagan 80 pesos. Por encima de 500 g se suman 2 pesos por cada gramo adicional. Muestra el precio total.', [['1',80],['500',80],['501',82],['620',320]]],
+    ['Lazo repetitivo', 'Lee seis temperaturas enteras. Cuenta cuántas están fuera del intervalo de 2 a 8 grados, incluidos ambos límites. Muestra la cantidad.', [['2 3 4 5 6 8',0],['1 2 9 8 0 5',3],['-1 -2 10 20 9 0',6],['8 8 8 8 8 9',1]]],
+    ['Lazo condicional', 'Lee cantidades enteras positivas de botellas hasta recibir 0. Suma las cantidades y muestra cuántas cajas completas de 6 botellas se llenan en total. El primer dato puede ser 0.', [['0',0],['5 1 0',1],['12 7 0',3],['1 1 1 0',0]]]
+  ];
+  const sim = $('dSim'), codigoSim = $('simCodigo');
+  let actual = 0, serieSim = 0;
+  const claves = consignas.map((_, i) => 'sim1-' + i);
+  function mostrarSim(i) {
+    actual = i;
+    $('simPregunta').textContent = consignas[i][1];
+    codigoSim.value = store.get(claves[i], '#include <stdio.h>\n\nint main() {\n    \n}\n');
+    $('simInforme').textContent = '';
+  }
+  consignas.forEach(([tema], i) => $('simNivel').add(new Option((i+1) + ' · ' + tema, i)));
+  $('simNivel').onchange = () => mostrarSim(+$('simNivel').value);
+  codigoSim.oninput = () => {
+    store.set(claves[actual], codigoSim.value);
+    $('simInforme').textContent = '';
+  };
+  $('simAbrir').onclick = () => {
+    dEjer.close(); mostrarSim(actual); sim.showModal();
+  };
+  function bloquearSim(b) {
+    codigoSim.readOnly = b;
+    $('simNivel').disabled = $('simCorregir').disabled = b;
+  }
+  sim.addEventListener('close', () => { serieSim++; bloquearSim(false); });
+  $('simCorregir').onclick = async () => {
+    const turno = ++serieSim, informe = $('simInforme');
+    const fuentes = claves.map((key,i) => i === actual ? codigoSim.value : store.get(key, ''));
+    bloquearSim(true);
+    let total = 0;
+    const resumen = [];
+    try {
+      for (const [i,[tema,,casos]] of consignas.entries()) {
+        let puntos = 0, detalle = '';
+        if (!fuentes[i].trim()) detalle = 'Sin entregar';
+        else for (const [entrada, esperado] of casos) {
+          informe.textContent = 'Evaluando ' + tema.toLowerCase() + '…';
+          const r = await correrCaso(fuentes[i], entrada.split(' ').join('\n'));
+          if (turno !== serieSim) return;
+          if (r.estado !== 'ok') { detalle = pruEstadoTxt(r); break; }
+          const s = r.sal.trim();
+          if (!r.fin && !r.quedan && !r.code && /^[+-]?\d+$/.test(s) && Number(s) === esperado) puntos++;
+          else if (!detalle) detalle = r.fin ? 'Pidió datos de más.' : r.quedan ? 'Quedaron datos sin leer.' :
+            'Entrada ' + entrada + ' → se esperaba ' + esperado + '. Salida: ' + (s.slice(0,60) || 'vacía') + (r.code ? ' (código de salida ' + r.code + ')' : '');
+        }
+        total += puntos;
+        resumen.push(tema + ' · ' + puntos + '/' + casos.length + '  ' + detalle);
+      }
+      informe.textContent = 'Resultado de ejecución · ' + total + '/16\n' + resumen.join('\n');
+    } finally { if (turno === serieSim) bloquearSim(false); }
+  };
+
   function pintarEjercicios() {
     const temas = []; EJERCICIOS.forEach((e) => { if (temas.indexOf(e.g) < 0) temas.push(e.g); });
     const chips = $('ejChips'); chips.textContent = '';
@@ -8193,7 +8312,7 @@ window.KB_DATA={"errores":[{"id":"ARR-001","categoria":"arreglos y textos","nomb
    Vacío = el botón abre el redactor sin destinatario. */
 (function (root) {
   'use strict';
-  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: 'a7567c49583e' };
+  var CONFIG = { CORREO: 'artprogramsstudio@gmail.com', VERSION: 'edcf875a3702' };
   if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
   else root.CONFIG = CONFIG;
 })(typeof self !== 'undefined' ? self : this);
